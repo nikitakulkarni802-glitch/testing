@@ -12,7 +12,7 @@ Free, unlimited, rule-based chat assistant for the DRISHTI dashboard.
   could not answer (or got a thumbs-down) is logged so you can add new rules.
 
 Integration (3 small edits in the main app) is described at the bottom of
-this file.
+this file and in the chat message.
 """
 from __future__ import annotations
 
@@ -116,6 +116,26 @@ VOCAB = ["station", "stations", "department", "departments", "jurisdiction", "ju
          "remarks", "records", "insights", "unusual", "excel", "powerpoint", "snapshot", "january", "february", "april",
          "august", "september", "october", "november", "december", "yesterday", "average", "percentage", "breakdown"]
 COMMAND_WORDS = set(VOCAB) | {"remark", "reply", "replies", "weekly", "daily", "which", "where", "unusual", "spikes"}
+
+_DESIG_MAP = {
+    "TI": "Traffic Inspector (TI)",
+    "ADEN": "Assistant Divisional Engineer (ADEN)",
+    "SR.DEN": "Senior Divisional Engineer (Sr. DEN)",
+    "DEN": "Divisional Engineer (DEN)",
+    "ADSTE": "Assistant Divisional Signal & Telecom Engineer (ADSTE)",
+    "SR.DSTE": "Senior Divisional Signal & Telecom Engineer (Sr. DSTE)",
+    "DSTE": "Divisional Signal & Telecom Engineer (DSTE)",
+    "SSE": "Senior Section Engineer (SSE)",
+    "JE": "Junior Engineer (JE)",
+    "SR.DOM": "Senior Divisional Operations Manager (Sr. DOM)",
+    "DOM": "Divisional Operations Manager (DOM)",
+    "SR.DEE": "Senior Divisional Electrical Engineer (Sr. DEE)",
+    "DEE": "Divisional Electrical Engineer (DEE)",
+    "AEE": "Assistant Electrical Engineer (AEE)",
+    "SR.DSO": "Senior Divisional Safety Officer (Sr. DSO)",
+    "DSO": "Divisional Safety Officer (DSO)",
+    "CLI": "Chief Loco Inspector (CLI)",
+}
 
 
 # --------------------------------------------------------------------------
@@ -487,15 +507,60 @@ def _build_excel(d: pd.DataFrame) -> bytes:
     return out.getvalue()
 
 
+def _resolve_section_official(d: pd.DataFrame, ents: dict | None = None) -> tuple[str, str]:
+    """Derive the responsible section official's Designation and Department from the data scope (not the logged-in user)."""
+    ents = ents or {}
+    jurs = ents.get("jurs") or []
+    if not jurs and "JURISDICTION" in d.columns and not d.empty:
+        vc = d["JURISDICTION"].dropna().astype(str).str.strip()
+        vc = vc[vc != ""].value_counts()
+        if len(vc) == 1:
+            jurs = [vc.index[0]]
+        elif len(vc) > 1:
+            jurs = list(vc.index[:2])
+
+    def _expand_desig(jur_code: str) -> str:
+        raw = str(jur_code).strip()
+        tok = re.split(r"[\s/\-_]+", raw.upper())[0]
+        if tok in _DESIG_MAP:
+            return f"{_DESIG_MAP[tok]} — {raw}"
+        return raw
+
+    if len(jurs) == 1:
+        official_desig = _expand_desig(jurs[0])
+        sub = d[d["JURISDICTION"].astype(str).str.strip() == str(jurs[0]).strip()] if "JURISDICTION" in d.columns else d
+    elif len(jurs) > 1:
+        official_desig = f"Multiple Sections (Primary: {_expand_desig(jurs[0])})"
+        sub = d
+    else:
+        official_desig = "All Sections / Divisional Level"
+        sub = d
+
+    depts = ents.get("depts") or []
+    if depts:
+        official_dept = ", ".join(depts)
+    elif "DEPARTMENT" in sub.columns and not sub.empty:
+        dvc = sub["DEPARTMENT"].dropna().astype(str).str.strip()
+        dvc = dvc[dvc != ""].value_counts()
+        if len(dvc) == 1:
+            official_dept = str(dvc.index[0])
+        elif len(dvc) >= 2:
+            official_dept = f"{dvc.index[0]}, {dvc.index[1]}"
+        else:
+            official_dept = "All Departments"
+    else:
+        official_dept = "All Departments"
+
+    return official_desig, official_dept
+
+
 def _build_docx(
     d: pd.DataFrame,
     scope_label: str,
     user_name: str,
     insight_lines: list[str],
-    designation: str = "",
-    department: str = "",
+    ents: dict | None = None,
 ) -> bytes:
-    """Build a formally organized executive Word report with Officer Title, Designation & Department."""
     from docx import Document
     from docx.enum.table import WD_TABLE_ALIGNMENT
     from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -508,29 +573,18 @@ def _build_docx(
 
     doc = Document()
     sec = doc.sections[0]
-    sec.top_margin = Inches(0.75)
-    sec.bottom_margin = Inches(0.75)
-    sec.left_margin = Inches(0.75)
-    sec.right_margin = Inches(0.75)
+    sec.top_margin = sec.bottom_margin = Inches(0.75)
+    sec.left_margin = sec.right_margin = Inches(0.8)
 
-    # Base font
-    normal_style = doc.styles["Normal"]
-    normal_style.font.name = "Calibri"
-    normal_style.font.size = Pt(10)
-    normal_style.font.color.rgb = RGBColor(0x1B, 0x26, 0x31)
+    navy = RGBColor(0x0D, 0x21, 0x37)
+    blue = RGBColor(0x02, 0x77, 0xBD)
+    muted = RGBColor(0x54, 0x6E, 0x7A)
+    white = RGBColor(0xFF, 0xFF, 0xFF)
 
-    NAVY = RGBColor(0x0D, 0x21, 0x37)
-    BLUE = RGBColor(0x02, 0x77, 0xBD)
-    MUTED = RGBColor(0x54, 0x6E, 0x7A)
-    WHITE = RGBColor(0xFF, 0xFF, 0xFF)
-
-    officer_name = (user_name or "").strip() or "Safety Officer"
-    officer_desig = (designation or "").strip() or "Officer / Safety Counsellor"
-    officer_dept = (department or "").strip() or "Safety Branch, Solapur Division"
+    official_desig, official_dept = _resolve_section_official(d, ents)
     now_str = datetime.now(_IST).strftime("%d %b %Y, %H:%M IST")
 
-    # XML helpers
-    def _shade(cell, hex_fill):
+    def shade(cell, hex_fill):
         tcPr = cell._tc.get_or_add_tcPr()
         shd = OxmlElement("w:shd")
         shd.set(qn("w:val"), "clear")
@@ -538,7 +592,7 @@ def _build_docx(
         shd.set(qn("w:fill"), hex_fill)
         tcPr.append(shd)
 
-    def _cell_margins(cell, top=80, bottom=80, left=120, right=120):
+    def set_margins(cell, top=70, bottom=70, left=100, right=100):
         tcPr = cell._tc.get_or_add_tcPr()
         tcMar = OxmlElement("w:tcMar")
         for side, val in (("top", top), ("bottom", bottom), ("left", left), ("right", right)):
@@ -548,381 +602,124 @@ def _build_docx(
             tcMar.append(node)
         tcPr.append(tcMar)
 
-    def _set_borders(table, color="CFD8DC", sz="4"):
-        tblPr = table._tbl.tblPr
-        borders = OxmlElement("w:tblBorders")
-        for edge in ("top", "left", "bottom", "right", "insideH", "insideV"):
-            el = OxmlElement(f"w:{edge}")
-            el.set(qn("w:val"), "single")
-            el.set(qn("w:sz"), sz)
-            el.set(qn("w:space"), "0")
-            el.set(qn("w:color"), color)
-            borders.append(el)
-        tblPr.append(borders)
-
-    def _section_heading(num_str: str, title_text: str):
-        p = doc.add_paragraph()
-        p.paragraph_format.space_before = Pt(14)
-        p.paragraph_format.space_after = Pt(6)
-        p.paragraph_format.keep_with_next = True
-        pPr = p._p.get_or_add_pPr()
-        pBdr = OxmlElement("w:pBdr")
-        btm = OxmlElement("w:bottom")
-        btm.set(qn("w:val"), "single")
-        btm.set(qn("w:sz"), "10")
-        btm.set(qn("w:space"), "3")
-        btm.set(qn("w:color"), "0277BD")
-        pBdr.append(btm)
-        pPr.append(pBdr)
-        r1 = p.add_run(f"{num_str}  ")
-        r1.bold, r1.font.size, r1.font.color.rgb = True, Pt(12.5), BLUE
-        r2 = p.add_run(title_text)
-        r2.bold, r2.font.size, r2.font.color.rgb = True, Pt(12.5), NAVY
-
-    def _callout_box(title_text: str, body_text: str, fill="E3F2FD", accent="0277BD"):
-        tb = doc.add_table(rows=1, cols=1)
-        tb.alignment = WD_TABLE_ALIGNMENT.CENTER
-        cell = tb.rows[0].cells[0]
-        _shade(cell, fill)
-        _cell_margins(cell, top=110, bottom=110, left=160, right=140)
-        tcPr = cell._tc.get_or_add_tcPr()
-        tcBorders = OxmlElement("w:tcBorders")
-        for edge, val, sz, col in (
-            ("left", "single", "24", accent),
-            ("top", "single", "4", "B3E5FC"),
-            ("right", "single", "4", "B3E5FC"),
-            ("bottom", "single", "4", "B3E5FC"),
-        ):
-            el = OxmlElement(f"w:{edge}")
-            el.set(qn("w:val"), val)
-            el.set(qn("w:sz"), sz)
-            el.set(qn("w:space"), "0")
-            el.set(qn("w:color"), col)
-            tcBorders.append(el)
-        tcPr.append(tcBorders)
-        p = cell.paragraphs[0]
-        p.paragraph_format.space_before = Pt(0)
-        p.paragraph_format.space_after = Pt(0)
-        r1 = p.add_run(title_text + ": ")
-        r1.bold, r1.font.size, r1.font.color.rgb = True, Pt(10), NAVY
-        r2 = p.add_run(body_text)
-        r2.font.size, r2.font.color.rgb = Pt(10), RGBColor(0x1B, 0x26, 0x31)
-        doc.add_paragraph().paragraph_format.space_after = Pt(2)
-
-    def _add_styled_table(df_tbl: pd.DataFrame, headers: list[str], right_align_cols: set[int] | None = None):
-        right_align_cols = right_align_cols or set()
+    def add_table(df, headers):
         tb = doc.add_table(rows=1, cols=len(headers))
+        tb.style = "Table Grid"
         tb.alignment = WD_TABLE_ALIGNMENT.CENTER
-        _set_borders(tb, "CFD8DC", "4")
-        # Repeat header row on page breaks
-        trPr = tb.rows[0]._tr.get_or_add_trPr()
-        trPr.append(OxmlElement("w:tblHeader"))
+        tb.rows[0]._tr.get_or_add_trPr().append(OxmlElement("w:tblHeader"))
         for i, h in enumerate(headers):
             c = tb.rows[0].cells[i]
-            _shade(c, "0D2137")
-            _cell_margins(c, top=90, bottom=90, left=100, right=100)
-            p = c.paragraphs[0]
-            p.alignment = WD_ALIGN_PARAGRAPH.RIGHT if i in right_align_cols else WD_ALIGN_PARAGRAPH.LEFT
-            p.paragraph_format.space_before = p.paragraph_format.space_after = Pt(0)
-            run = p.add_run(h)
-            run.bold, run.font.color.rgb, run.font.size = True, WHITE, Pt(9.5)
-        for r_idx, (_, row) in enumerate(df_tbl.iterrows()):
+            c.text = ""
+            set_margins(c)
+            run = c.paragraphs[0].add_run(h)
+            run.bold, run.font.color.rgb, run.font.size = True, white, Pt(9.5)
+            shade(c, "0D2137")
+        for idx, (_, row) in enumerate(df.iterrows()):
             cells = tb.add_row().cells
-            fill = "F4F8FB" if r_idx % 2 == 1 else "FFFFFF"
+            bg = "F4F8FB" if idx % 2 == 1 else "FFFFFF"
             for i, v in enumerate(row):
-                c = cells[i]
-                _shade(c, fill)
-                _cell_margins(c, top=70, bottom=70, left=100, right=100)
-                p = c.paragraphs[0]
-                p.alignment = WD_ALIGN_PARAGRAPH.RIGHT if i in right_align_cols else WD_ALIGN_PARAGRAPH.LEFT
-                p.paragraph_format.space_before = p.paragraph_format.space_after = Pt(0)
-                run = p.add_run(str(v))
-                run.font.size = Pt(9.2)
-                if r_idx == 0 and i in (0, 1):
+                cells[i].text = ""
+                set_margins(cells[i], top=55, bottom=55)
+                shade(cells[i], bg)
+                run = cells[i].paragraphs[0].add_run(str(v))
+                run.font.size = Pt(9)
+                if idx == 0 and i == 0:
                     run.bold = True
-        sp = doc.add_paragraph()
-        sp.paragraph_format.space_before = Pt(0)
-        sp.paragraph_format.space_after = Pt(4)
+        doc.add_paragraph()
 
-    def _add_hbar_chart(vc: pd.Series, title: str, color: str = "#0277BD"):
-        v = vc.head(10)[::-1]
-        if v.empty:
-            return
-        fig, ax = plt.subplots(figsize=(6.6, max(2.4, 0.34 * len(v) + 0.8)))
-        bars = ax.barh(v.index.astype(str), v.values, color=color, height=0.65)
-        max_v = max(v.values) if len(v) else 1
-        for bar in bars:
-            w = bar.get_width()
-            ax.text(w + max_v * 0.015, bar.get_y() + bar.get_height() / 2,
-                    f"{int(w):,}", va="center", ha="left", fontsize=8.5, color="#0D2137", fontweight="bold")
-        ax.set_xlim(0, max_v * 1.16)
-        ax.set_xlabel("Cases", fontsize=9, color="#37474F")
-        ax.set_title(title, loc="left", fontsize=10.5, fontweight="bold", color="#0D2137", pad=8)
-        ax.spines[["top", "right"]].set_visible(False)
-        ax.spines["left"].set_color("#B0BEC5")
-        ax.spines["bottom"].set_color("#B0BEC5")
-        ax.tick_params(axis="both", labelsize=8.5, colors="#1B2631")
-        ax.grid(axis="x", linestyle="--", alpha=0.35, color="#90A4AE")
-        ax.set_axisbelow(True)
-        buf = BytesIO()
-        fig.tight_layout()
-        fig.savefig(buf, format="png", dpi=170)
-        plt.close(fig)
-        buf.seek(0)
-        p_img = doc.add_paragraph()
-        p_img.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        p_img.add_run().add_picture(buf, width=Inches(6.3))
-
-    # Running Header & Footer
-    hdr = sec.header.paragraphs[0]
-    hdr.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-    rh = hdr.add_run("DRISHTI Analytical Safety Report  |  Central Railway, Solapur Division")
-    rh.font.size, rh.font.color.rgb = Pt(8), MUTED
-
+    # Running footer
     ftr = sec.footer.paragraphs[0]
     ftr.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    rf = ftr.add_run(f"CONFIDENTIAL – For Official Use Only  |  {officer_dept}  |  Generated {now_str}")
-    rf.italic, rf.font.size, rf.font.color.rgb = True, Pt(8), MUTED
+    rf = ftr.add_run(f"CONFIDENTIAL – For Official Use Only  |  Safety Branch, Solapur Division  |  {now_str}")
+    rf.italic, rf.font.size, rf.font.color.rgb = True, Pt(8), muted
 
-    # ------------------------------------------------------------
-    # Title Banner (Navy Header Card)
-    # ------------------------------------------------------------
-    banner = doc.add_table(rows=1, cols=1)
-    banner.alignment = WD_TABLE_ALIGNMENT.CENTER
-    bcell = banner.rows[0].cells[0]
-    _shade(bcell, "0D2137")
-    _cell_margins(bcell, top=180, bottom=180, left=200, right=200)
+    # Title Block
+    t = doc.add_paragraph()
+    t.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    t.paragraph_format.space_after = Pt(2)
+    r = t.add_run("DRISHTI")
+    r.bold, r.font.size, r.font.color.rgb = True, Pt(24), navy
 
-    bp1 = bcell.paragraphs[0]
-    bp1.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    bp1.paragraph_format.space_after = Pt(2)
-    r = bp1.add_run("CENTRAL RAILWAY  •  SOLAPUR DIVISION")
-    r.bold, r.font.size, r.font.color.rgb = True, Pt(10), RGBColor(0x81, 0xD4, 0xFA)
+    s = doc.add_paragraph()
+    s.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    s.paragraph_format.space_after = Pt(2)
+    r = s.add_run("Data Logger Report of Identified Significant Technical Happenings & Insights")
+    r.font.size, r.font.color.rgb = Pt(9.5), muted
 
-    bp2 = bcell.add_paragraph()
-    bp2.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    bp2.paragraph_format.space_before = Pt(2)
-    bp2.paragraph_format.space_after = Pt(2)
-    r = bp2.add_run("DRISHTI — ANALYTICAL SAFETY REPORT")
-    r.bold, r.font.size, r.font.color.rgb = True, Pt(20), WHITE
+    s2 = doc.add_paragraph()
+    s2.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    s2.paragraph_format.space_after = Pt(8)
+    r = s2.add_run("Safety Branch  •  Central Railway, Solapur Division")
+    r.bold, r.font.size, r.font.color.rgb = True, Pt(10.5), blue
 
-    bp3 = bcell.add_paragraph()
-    bp3.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    bp3.paragraph_format.space_after = Pt(0)
-    r = bp3.add_run("Data Logger Report of Identified Significant Technical Happenings & Insights")
-    r.font.size, r.font.color.rgb = Pt(9.5), RGBColor(0xCF, 0xD8, 0xDC)
-
-    doc.add_paragraph().paragraph_format.space_after = Pt(2)
-
-    # ------------------------------------------------------------
-    # Officer & Report Metadata Table (Title, Designation, Dept)
-    # ------------------------------------------------------------
-    meta_rows = [
-        ("Officer Name / Title", officer_name, "Designation", officer_desig),
-        ("Department", officer_dept, "Generated On", now_str),
-        ("Report Scope", scope_label, "Total Cases", _fmt(len(d))),
-    ]
-    mt = doc.add_table(rows=len(meta_rows), cols=4)
+    # Section Official Title Box (Designation & Department from Data)
+    mt = doc.add_table(rows=3, cols=2)
+    mt.style = "Table Grid"
     mt.alignment = WD_TABLE_ALIGNMENT.CENTER
-    _set_borders(mt, "B0BEC5", "4")
-    for r_idx, (k1, v1, k2, v2) in enumerate(meta_rows):
-        row_cells = mt.rows[r_idx].cells
-        for c_idx, (txt, is_key) in enumerate(((k1, True), (v1, False), (k2, True), (v2, False))):
-            c = row_cells[c_idx]
-            _shade(c, "EBF5FB" if is_key else "FFFFFF")
-            _cell_margins(c, top=75, bottom=75, left=100, right=100)
-            p = c.paragraphs[0]
-            p.paragraph_format.space_before = p.paragraph_format.space_after = Pt(0)
-            run = p.add_run(str(txt))
-            run.font.size = Pt(9.2)
-            if is_key:
-                run.bold, run.font.color.rgb = True, NAVY
-            else:
-                run.bold = (r_idx == 0)
-
-    doc.add_paragraph().paragraph_format.space_after = Pt(2)
-
-    # ------------------------------------------------------------
-    # KPI Summary Strip
-    # ------------------------------------------------------------
-    total_cases = len(d)
-    n_stations = int(d["STATION"].dropna().nunique()) if "STATION" in d.columns else 0
-    dept_vc = d["DEPARTMENT"].dropna().astype(str).str.strip()
-    dept_vc = dept_vc[dept_vc != ""].value_counts() if "DEPARTMENT" in d.columns else pd.Series(dtype=int)
-    if len(dept_vc) >= 2:
-        top2_short = f"{dept_vc.index[0]} & {dept_vc.index[1]}"
-        top2_detail = (
-            f"{dept_vc.index[0]} ({_fmt(dept_vc.iloc[0])} cases, {dept_vc.iloc[0] / max(total_cases, 1) * 100:.1f}%) "
-            f"and {dept_vc.index[1]} ({_fmt(dept_vc.iloc[1])} cases, {dept_vc.iloc[1] / max(total_cases, 1) * 100:.1f}%), "
-            f"together accounting for {(dept_vc.iloc[0] + dept_vc.iloc[1]) / max(total_cases, 1) * 100:.1f}% of all cases."
-        )
-    elif len(dept_vc) == 1:
-        top2_short = str(dept_vc.index[0])
-        top2_detail = f"{dept_vc.index[0]} ({_fmt(dept_vc.iloc[0])} cases, 100.0%)."
-    else:
-        top2_short, top2_detail = "N/A", "No department data available."
-
-    rem_col = next((c for c in d.columns if c.strip().upper().startswith("REMARKS")), None)
-    if rem_col and total_cases:
-        t_rem = d[rem_col].astype(str).str.strip().str.lower()
-        pending_n = int((d[rem_col].isna() | t_rem.isin(["", "nan", "none", "na", "n/a", "-", "nil", "null"])).sum())
-        pending_str = f"{_fmt(pending_n)} ({pending_n / total_cases * 100:.1f}%)"
-    else:
-        pending_str = "N/A"
-
-    kpi_items = [
-        ("TOTAL CASES", _fmt(total_cases)),
-        ("STATIONS AFFECTED", _fmt(n_stations)),
-        ("TOP 2 DEPARTMENTS", top2_short),
-        ("PENDING REMARKS", pending_str),
+    meta_rows = [
+        ("Officer Designation / Section", official_desig),
+        ("Department", official_dept),
+        ("Report Scope & Total Cases", f"{scope_label}  ({_fmt(len(d))} cases)"),
     ]
-    kt = doc.add_table(rows=1, cols=4)
-    kt.alignment = WD_TABLE_ALIGNMENT.CENTER
-    _set_borders(kt, "90CAF9", "6")
-    for idx, (lbl, val) in enumerate(kpi_items):
-        c = kt.rows[0].cells[idx]
-        _shade(c, "F5FBFF")
-        _cell_margins(c, top=100, bottom=100, left=80, right=80)
-        p = c.paragraphs[0]
-        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        p.paragraph_format.space_after = Pt(2)
-        r1 = p.add_run(lbl + "\n")
-        r1.bold, r1.font.size, r1.font.color.rgb = True, Pt(7.8), MUTED
-        r2 = p.add_run(val)
-        r2.bold, r2.font.size, r2.font.color.rgb = True, Pt(12), BLUE
+    for r_idx, (k, v) in enumerate(meta_rows):
+        c0, c1 = mt.rows[r_idx].cells
+        shade(c0, "EBF5FB")
+        shade(c1, "FFFFFF")
+        set_margins(c0, top=60, bottom=60)
+        set_margins(c1, top=60, bottom=60)
+        rk = c0.paragraphs[0].add_run(k)
+        rk.bold, rk.font.size, rk.font.color.rgb = True, Pt(9.5), navy
+        rv = c1.paragraphs[0].add_run(str(v))
+        rv.bold = (r_idx in (0, 1))
+        rv.font.size = Pt(9.5)
 
-    # ------------------------------------------------------------
-    # Section 1: Executive Summary & Key Insights
-    # ------------------------------------------------------------
-    _section_heading("1.", "Executive Summary & Key Insights")
-    for line in (insight_lines or ["No data available for the selected scope."]):
-        clean_line = re.sub(r"\*\*", "", line)
-        clean_line = re.sub(r"^[🏢⚠️📝🎯📊📈📉🔁✅]+\s*", "", clean_line).strip()
-        bp = doc.add_paragraph(clean_line, style="List Bullet")
-        bp.paragraph_format.space_after = Pt(3)
+    p_meta = doc.add_paragraph()
+    p_meta.paragraph_format.space_before = Pt(4)
+    p_meta.paragraph_format.space_after = Pt(8)
+    rm = p_meta.add_run(f"Generated: {now_str}   |   Prepared via DRISHTI Assistant")
+    rm.font.size, rm.font.color.rgb = Pt(8.5), muted
 
-    # ------------------------------------------------------------
-    # Section 2: Department-Wise Analysis (Top 2 Highlighted)
-    # ------------------------------------------------------------
-    sec_num = 2
-    if len(dept_vc):
-        _section_heading(f"{sec_num}.", "Department-Wise Analysis")
-        sec_num += 1
-        _callout_box("Top 2 Departments", top2_detail)
-        dtbl = pd.DataFrame({
-            "Rank": range(1, len(dept_vc) + 1),
-            "Department": dept_vc.index.astype(str),
-            "Cases": [_fmt(v) for v in dept_vc.values],
-            "Share %": [f"{v / max(total_cases, 1) * 100:.1f}%" for v in dept_vc.values],
-        })
-        _add_styled_table(dtbl, list(dtbl.columns), right_align_cols={0, 2, 3})
-        _add_hbar_chart(dept_vc, "Cases by Department", color="#00695C")
+    # 1. Key Insights
+    doc.add_heading("1. Key Insights & Executive Summary", level=1)
+    for line in insight_lines or ["No data for the selected scope."]:
+        clean = re.sub(r"\*\*", "", line)
+        doc.add_paragraph(clean, style="List Bullet")
 
-    # ------------------------------------------------------------
-    # Section 3: Station-Wise Analysis
-    # ------------------------------------------------------------
-    if "STATION" in d.columns and not d.empty:
-        st_vc = d["STATION"].dropna().astype(str).str.strip()
-        st_vc = st_vc[st_vc != ""].value_counts().head(10)
-        if len(st_vc):
-            _section_heading(f"{sec_num}.", "Top Stations Analysis")
-            sec_num += 1
-            stbl = pd.DataFrame({
-                "Rank": range(1, len(st_vc) + 1),
-                "Station": st_vc.index.astype(str),
-                "Cases": [_fmt(v) for v in st_vc.values],
-                "Share %": [f"{v / max(total_cases, 1) * 100:.1f}%" for v in st_vc.values],
+    def block(sec_num, col, title, n=10, chart_color=None):
+        if col in d.columns and not d.empty:
+            vc = d[col].dropna().astype(str).str.strip()
+            vc = vc[vc != ""].value_counts().head(n)
+            if vc.empty:
+                return None
+            tot = len(d)
+            tb = pd.DataFrame({
+                title: vc.index.astype(str),
+                "Cases": [f"{v:,}" for v in vc.values],
+                "% of total": [f"{v / tot * 100:.1f}%" for v in vc.values],
             })
-            _add_styled_table(stbl, list(stbl.columns), right_align_cols={0, 2, 3})
-            _add_hbar_chart(st_vc, "Top 10 Stations by Cases", color="#0277BD")
+            doc.add_heading(f"{sec_num}. {title}", level=1)
+            add_table(tb, list(tb.columns))
+            if chart_color and len(vc):
+                fig, ax = plt.subplots(figsize=(6.4, max(2.4, 0.32 * len(vc) + 0.8)))
+                v = vc.head(10)[::-1]
+                ax.barh(v.index.astype(str), v.values, color=chart_color)
+                ax.set_xlabel("Cases")
+                ax.set_title(f"Top {title.lower()} by cases", loc="left", fontsize=10, fontweight="bold")
+                ax.spines[["top", "right"]].set_visible(False)
+                buf = BytesIO()
+                fig.tight_layout()
+                fig.savefig(buf, format="png", dpi=160)
+                plt.close(fig)
+                buf.seek(0)
+                doc.add_picture(buf, width=Inches(6.0))
+            return vc
+        return None
 
-    # ------------------------------------------------------------
-    # Section 4: Error Category Analysis
-    # ------------------------------------------------------------
-    if "ERROR MAIN CATEGORY" in d.columns and not d.empty:
-        er_vc = d["ERROR MAIN CATEGORY"].dropna().astype(str).str.strip()
-        er_vc = er_vc[er_vc != ""].value_counts().head(10)
-        if len(er_vc):
-            _section_heading(f"{sec_num}.", "Error Category Analysis")
-            sec_num += 1
-            etbl = pd.DataFrame({
-                "Rank": range(1, len(er_vc) + 1),
-                "Error Category": er_vc.index.astype(str),
-                "Cases": [_fmt(v) for v in er_vc.values],
-                "Share %": [f"{v / max(total_cases, 1) * 100:.1f}%" for v in er_vc.values],
-            })
-            _add_styled_table(etbl, list(etbl.columns), right_align_cols={0, 2, 3})
-            _add_hbar_chart(er_vc, "Top 10 Error Categories", color="#E65100")
-
-    # ------------------------------------------------------------
-    # Section 5: Monthly Trend Analysis
-    # ------------------------------------------------------------
-    if "DATE" in d.columns and not d.dropna(subset=["DATE"]).empty:
-        m_series = d.dropna(subset=["DATE"]).set_index("DATE").resample("MS").size()
-        if len(m_series) >= 2:
-            _section_heading(f"{sec_num}.", "Monthly Trend Analysis")
-            sec_num += 1
-            fig, ax = plt.subplots(figsize=(6.6, 2.8))
-            x_lbls = [dt.strftime("%b %y") for dt in m_series.index]
-            ax.plot(x_lbls, m_series.values, marker="o", linewidth=2.4, color="#0277BD", markersize=6)
-            ax.fill_between(range(len(x_lbls)), m_series.values, color="#0277BD", alpha=0.10)
-            for idx_x, val_y in enumerate(m_series.values):
-                ax.annotate(f"{int(val_y):,}", (idx_x, val_y), textcoords="offset points",
-                            xytext=(0, 7), ha="center", fontsize=8, fontweight="bold", color="#0D2137")
-            ax.set_ylabel("Cases", fontsize=9, color="#37474F")
-            ax.set_title("Monthly Cases Trend", loc="left", fontsize=10.5, fontweight="bold", color="#0D2137", pad=8)
-            ax.spines[["top", "right"]].set_visible(False)
-            ax.tick_params(axis="x", rotation=35, labelsize=8)
-            ax.tick_params(axis="y", labelsize=8.5)
-            ax.grid(axis="y", linestyle="--", alpha=0.35, color="#90A4AE")
-            buf = BytesIO()
-            fig.tight_layout()
-            fig.savefig(buf, format="png", dpi=170)
-            plt.close(fig)
-            buf.seek(0)
-            p_tr = doc.add_paragraph()
-            p_tr.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            p_tr.add_run().add_picture(buf, width=Inches(6.3))
-
-            mtbl = pd.DataFrame({
-                "Month": [dt.strftime("%B %Y") for dt in m_series.index],
-                "Cases": [_fmt(v) for v in m_series.values],
-                "Share %": [f"{v / max(total_cases, 1) * 100:.1f}%" for v in m_series.values],
-            })
-            _add_styled_table(mtbl, list(mtbl.columns), right_align_cols={1, 2})
-
-    # ------------------------------------------------------------
-    # Section 6: Jurisdiction Summary
-    # ------------------------------------------------------------
-    if "JURISDICTION" in d.columns and not d.empty:
-        jr_vc = d["JURISDICTION"].dropna().astype(str).str.strip()
-        jr_vc = jr_vc[jr_vc != ""].value_counts().head(12)
-        if len(jr_vc):
-            _section_heading(f"{sec_num}.", "Jurisdiction-Wise Summary")
-            sec_num += 1
-            jtbl = pd.DataFrame({
-                "Rank": range(1, len(jr_vc) + 1),
-                "Jurisdiction": jr_vc.index.astype(str),
-                "Cases": [_fmt(v) for v in jr_vc.values],
-                "Share %": [f"{v / max(total_cases, 1) * 100:.1f}%" for v in jr_vc.values],
-            })
-            _add_styled_table(jtbl, list(jtbl.columns), right_align_cols={0, 2, 3})
-
-    # ------------------------------------------------------------
-    # Official Sign-Off Block
-    # ------------------------------------------------------------
-    sign_p = doc.add_paragraph()
-    sign_p.paragraph_format.space_before = Pt(18)
-    sign_p.paragraph_format.keep_with_next = True
-    sign_p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-    r = sign_p.add_run("_______________________________\n")
-    r.font.color.rgb = MUTED
-    r1 = sign_p.add_run(f"{officer_name}\n")
-    r1.bold, r1.font.size, r1.font.color.rgb = True, Pt(10.5), NAVY
-    r2 = sign_p.add_run(f"{officer_desig}\n")
-    r2.bold, r2.font.size, r2.font.color.rgb = True, Pt(9.5), BLUE
-    r3 = sign_p.add_run(f"{officer_dept}\nCentral Railway, Solapur Division")
-    r3.font.size, r3.font.color.rgb = Pt(9), MUTED
+    # 2–5. Organized Analytical Sections
+    block(2, "DEPARTMENT", "Department-Wise Breakdown", 10, chart_color="#00695c")
+    block(3, "STATION", "Top Stations", 10, chart_color="#0277bd")
+    block(4, "ERROR MAIN CATEGORY", "Error Categories", 10, chart_color="#e65100")
+    block(5, "JURISDICTION", "Jurisdictions", 12)
 
     out = BytesIO()
     doc.save(out)
@@ -1301,16 +1098,13 @@ class AssistantEngine:
     ENT_KEYS = (("stations", "STATION"), ("errors", "ERROR MAIN CATEGORY"),
                 ("depts", "DEPARTMENT"), ("jurs", "JURISDICTION"), ("remarks", "REMARKS GIVEN BY S&T"))
 
-    def __init__(self, df: pd.DataFrame, user_name: str = "", tools: dict | None = None, llm=None,
-                 user_designation: str = "", user_dept: str = ""):
+    def __init__(self, df: pd.DataFrame, user_name: str = "", tools: dict | None = None, llm=None):
         d = df if df is not None else pd.DataFrame()
         if "DATE" in d.columns and not pd.api.types.is_datetime64_any_dtype(d["DATE"]):
             d = d.copy()
             d["DATE"] = pd.to_datetime(d["DATE"], errors="coerce")
         self.df = d
         self.user = (user_name or "").strip()
-        self.designation = (user_designation or "").strip()
-        self.department = (user_dept or "").strip()
         self.first = self.user.split()[0] if self.user else "there"
         self.tools = tools or {}
         self.llm = llm
@@ -2752,8 +2546,7 @@ class AssistantEngine:
                     f"{scope} · {f.strftime('%d %b %Y')} – {t.strftime('%d %b %Y')}",
                     self.user,
                     self._insight_lines(d, ents, period),
-                    designation=self.designation,
-                    department=self.department,
+                    ents=ents,
                 )
             else:
                 tool = self.tools.get(fmt)
@@ -2896,7 +2689,6 @@ div[class*="st-key-ast_use_filters"] p, div[class*="st-key-ast_ai_on"] p, div[cl
 .st-key-ast_settings details, .st-key-ast_trainlog details{background:#ffffff;border:1px solid #90caf9 !important;border-radius:12px;}
 .st-key-ast_settings summary *, .st-key-ast_trainlog summary *{color:#01579b !important;font-weight:700 !important;}
 .st-key-ast_settings [data-testid="stMarkdownContainer"] *, .st-key-ast_trainlog [data-testid="stMarkdownContainer"] *, .st-key-ast_settings label *{color:#0d1b2a !important;}
-.st-key-ast_settings input{color:#0d1b2a !important;background:#ffffff !important;}
 div[class*="st-key-ast_clear"] button{background:#ffffff !important;border:1.5px solid #0288d1 !important;box-shadow:none !important;}
 div[class*="st-key-ast_clear"] button *{color:#01579b !important;}
 
@@ -2923,8 +2715,7 @@ div[class*="st-key-astq_"] button:hover{background:#e1f5fe !important;border-col
 """
 
 
-def render_assistant_tab(df_all, df_filtered, user_name, tools=None, show_training_log=True,
-                         user_designation="", user_dept=""):
+def render_assistant_tab(df_all, df_filtered, user_name, tools=None, show_training_log=True):
     """Call inside `with tab_assistant:` in the main app."""
     import streamlit as st
 
@@ -2933,10 +2724,6 @@ def render_assistant_tab(df_all, df_filtered, user_name, tools=None, show_traini
     ss.setdefault("ast_ctx", {})
     ss.setdefault("ast_pending", None)
     ss.setdefault("ast_log", [])
-    ss.setdefault("ast_officer_name", user_name or "")
-    ss.setdefault("ast_officer_desig", user_designation or "Safety Counsellor")
-    ss.setdefault("ast_officer_dept", user_dept or "Safety Branch, Solapur Division")
-
     st.markdown(_AST_CSS, unsafe_allow_html=True)
     st.markdown(f'<div class="ast-title">🤖 DRISHTI Assistant <span class="ast-ver">v{ASSISTANT_VERSION}</span></div>',
                 unsafe_allow_html=True)
@@ -2951,11 +2738,7 @@ def render_assistant_tab(df_all, df_filtered, user_name, tools=None, show_traini
     sig = (len(df), str(df["DATE"].min()) if "DATE" in df.columns else "", str(df["DATE"].max()) if "DATE" in df.columns else "",
            int(pd.util.hash_pandas_object(df.index).sum()), use_f, user_name, llm.ready())
     if ss.get("ast_engine_sig") != sig:
-        ss.ast_engine = AssistantEngine(
-            df, user_name, tools, llm=llm,
-            user_designation=ss.ast_officer_desig,
-            user_dept=ss.ast_officer_dept,
-        )
+        ss.ast_engine = AssistantEngine(df, user_name, tools, llm=llm)
         ss.ast_engine_sig = sig
         ss.pop("ast_questions", None)
     engine: AssistantEngine = ss.ast_engine
@@ -2980,28 +2763,13 @@ def render_assistant_tab(df_all, df_filtered, user_name, tools=None, show_traini
                 st.rerun()
         kind, html = llm.status()
         st.markdown(f'<div class="ast-status {kind}">{html}</div>', unsafe_allow_html=True)
-
-        with _keyed_container(st, "ast_settings"), st.expander("⚙️ Report Officer Details & AI Settings"):
-            st.markdown("**Word Report Officer Header (Title, Designation & Department)**")
-            oc1, oc2, oc3 = st.columns(3)
-            with oc1:
-                st.text_input("Officer Name / Title", key="ast_officer_name", placeholder="e.g. Shri A. K. Sharma")
-            with oc2:
-                st.text_input("Designation", key="ast_officer_desig", placeholder="e.g. Sr. DSO / Safety Counsellor")
-            with oc3:
-                st.text_input("Department", key="ast_officer_dept", placeholder="e.g. Safety Branch / S&T")
-            st.divider()
+        with _keyed_container(st, "ast_settings"), st.expander("⚙️ AI settings"):
             st.checkbox("Allow Gemini as backup when Groq is busy", value=True, key="ast_gemini_on",
                         disabled=not llm.gemini_key,
                         help="Google's free Gemini tier may use prompts to improve its products. Switch off if unsure.")
             st.markdown(f"AI answers used in this session: **{llm.session_calls} / {llm.max_calls}**")
             st.markdown("What is sent to the AI: totals, top station / error / department lists, monthly counts, risk scores and "
                         "counts of fixed remark labels. **Never** raw records, fault messages or free-text remarks.")
-
-        # Keep officer details synced into the engine immediately
-        engine.user = (ss.get("ast_officer_name") or user_name or "").strip()
-        engine.designation = (ss.get("ast_officer_desig") or "").strip()
-        engine.department = (ss.get("ast_officer_dept") or "").strip()
 
         if not ss.ast_msgs:
             w = engine.welcome()
@@ -3112,8 +2880,6 @@ def render_assistant_tab(df_all, df_filtered, user_name, tools=None, show_traini
 #       with tab_assistant:
 #           render_assistant_tab(
 #               df_original, filtered_df, st.session_state.user_name,
-#               user_designation=st.session_state.get("user_designation", ""),
-#               user_dept=st.session_state.get("user_dept", ""),
 #               tools={
 #                   "pdf":  lambda d, f, t: generate_one_page_report(d, f, t, st.session_state.user_name),
 #                   "pptx": lambda d, f, t: generate_executive_summary_pptx(d, f, t, st.session_state.user_name),
