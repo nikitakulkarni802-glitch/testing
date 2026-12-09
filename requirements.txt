@@ -16,3 +16,4 @@ matplotlib==3.9.2
 openrouteservice
 statsmodels
 python-pptx
+python-docx
