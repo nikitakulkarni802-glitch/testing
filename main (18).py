@@ -247,6 +247,83 @@ section[data-testid="stSidebar"] .stMarkdown h2 {
     background: linear-gradient(90deg, transparent, #0288d1, #ffc107, #0288d1, transparent);
     border-radius: 10px;
 }
+
+/* ========== UPGRADED FORECAST UI ========== */
+.fc-hero {
+    background: linear-gradient(135deg, #0d2137 0%, #01579b 60%, #0288d1 100%);
+    border-radius: 18px;
+    padding: 20px 24px;
+    color: #ffffff;
+    margin-bottom: 16px;
+    box-shadow: 0 8px 24px rgba(1, 87, 155, 0.22);
+    border-bottom: 3px solid #ffc107;
+}
+.fc-hero-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 1.55rem;
+    font-weight: 800;
+    color: #ffffff !important;
+    margin: 0 0 4px 0;
+    letter-spacing: 1px;
+}
+.fc-hero-sub {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 1.05rem;
+    color: #b3e5fc !important;
+    margin: 0;
+}
+.fc-kpi-card {
+    background: #ffffff;
+    border-radius: 16px;
+    padding: 16px 18px;
+    border: 1px solid #b3e5fc;
+    border-left: 5px solid #0288d1;
+    box-shadow: 0 4px 14px rgba(2, 119, 189, 0.10);
+    margin-bottom: 10px;
+}
+.fc-kpi-label {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #546e7a;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+}
+.fc-kpi-val {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 1.75rem;
+    font-weight: 800;
+    color: #01579b;
+    margin: 4px 0 2px 0;
+}
+.fc-kpi-sub {
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: #37474f;
+}
+.fc-badge {
+    display: inline-block;
+    padding: 3px 11px;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+}
+.fc-badge-high { background: #e8f5e9; color: #1b5e20; border: 1px solid #81c784; }
+.fc-badge-med  { background: #fff8e1; color: #e65100; border: 1px solid #ffd54f; }
+.fc-badge-low  { background: #ffebee; color: #b71c1c; border: 1px solid #ef9a9a; }
+.fc-model-bar {
+    background: #ffffff;
+    border: 1px solid #81d4fa;
+    border-radius: 12px;
+    padding: 12px 16px;
+    margin: 10px 0 14px 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: 0 2px 8px rgba(2, 119, 189, 0.08);
+}
 </style>
 """, unsafe_allow_html=True)
 
@@ -921,7 +998,7 @@ def generate_one_page_report(df, from_date, to_date, user_name):
     return buffer
 
 
-# ====================== FORECASTING + NEW HELPERS ======================
+# ====================== FORECASTING + HELPERS ======================
 def get_global_month_index(df):
     if df is None or df.empty or 'DATE' not in df.columns:
         return pd.DatetimeIndex([])
@@ -983,64 +1060,161 @@ def write_styled_sheet(writer, df, sheet_name, header_color="#0277bd"):
     return worksheet
 
 
-def _linear_forecast(series, periods):
-    y = series.values.astype(float)
-    x = np.arange(len(y), dtype=float)
-    slope, intercept = np.polyfit(x, y, 1)
-    fitted = slope * x + intercept
-    future_x = np.arange(len(y), len(y) + periods, dtype=float)
-    vals = slope * future_x + intercept
-    resid = float(np.std(y - fitted, ddof=0))
-    return vals, "Linear trend regression", resid
+def dampen_outliers(series):
+    """Cap abnormal spike months above mean + 2*std before fitting."""
+    s = series.dropna().astype(float).copy()
+    if len(s) < 5:
+        return s, 0
+    mu, sd = float(s.mean()), float(s.std(ddof=0))
+    if sd <= 0:
+        return s, 0
+    cap = mu + 2.0 * sd
+    mask = s > cap
+    count = int(mask.sum())
+    if count > 0:
+        s.loc[mask] = round(cap, 1)
+    return s, count
+
+
+def _fit_candidate_model(series, periods, model_name):
+    """Fit a single named model and return (forecast_series, fitted_series, resid_std)."""
+    s = series.dropna().astype(float)
+    n = len(s)
+    future_idx = pd.date_range(s.index[-1] + pd.DateOffset(months=1), periods=periods, freq='MS')
+
+    if n < 3:
+        val = float(s.iloc[-1]) if n else 0.0
+        fc = pd.Series(np.repeat(val, periods), index=future_idx)
+        fitted = pd.Series(np.repeat(val, n), index=s.index)
+        resid = float(s.std(ddof=0)) if n > 1 else 0.0
+        return fc.clip(lower=0).round(), fitted, resid
+
+    if model_name == "Weighted Moving Average":
+        k = min(6, n)
+        fitted_vals = []
+        for i in range(n):
+            win = s.values[max(0, i - k + 1):i + 1]
+            w = np.arange(1, len(win) + 1, dtype=float)
+            w /= w.sum()
+            fitted_vals.append(float(np.dot(win, w)))
+        fitted = pd.Series(fitted_vals, index=s.index)
+        buf = list(s.values[-k:])
+        preds = []
+        for _ in range(periods):
+            w = np.arange(1, len(buf) + 1, dtype=float)
+            w /= w.sum()
+            nxt = float(np.dot(buf, w))
+            preds.append(nxt)
+            buf = buf[1:] + [nxt]
+        resid = float(np.std(s.values - fitted.values, ddof=0))
+        return pd.Series(np.clip(np.round(preds), 0, None), index=future_idx), fitted, resid
+
+    if model_name == "Linear Trend":
+        y = s.values
+        x = np.arange(n, dtype=float)
+        slope, intercept = np.polyfit(x, y, 1)
+        fitted = pd.Series(np.clip(slope * x + intercept, 0, None), index=s.index)
+        fx = np.arange(n, n + periods, dtype=float)
+        vals = np.clip(np.round(slope * fx + intercept), 0, None)
+        resid = float(np.std(y - fitted.values, ddof=0))
+        return pd.Series(vals, index=future_idx), fitted, resid
+
+    if model_name == "Damped Holt Smoothing" and STATSMODELS_AVAILABLE and n >= 6:
+        model = ExponentialSmoothing(
+            s, trend="add", damped_trend=True, initialization_method="estimated"
+        ).fit(optimized=True)
+        vals = np.clip(np.round(np.asarray(model.forecast(periods), dtype=float)), 0, None)
+        fitted = pd.Series(np.clip(np.asarray(model.fittedvalues, dtype=float), 0, None), index=s.index)
+        resid = float(np.std(s.values - fitted.values, ddof=0))
+        return pd.Series(vals, index=future_idx), fitted, resid
+
+    if model_name == "Holt-Winters Seasonal" and STATSMODELS_AVAILABLE and n >= 24:
+        model = ExponentialSmoothing(
+            s, trend="add", seasonal="add", seasonal_periods=12, damped_trend=True, initialization_method="estimated"
+        ).fit(optimized=True)
+        vals = np.clip(np.round(np.asarray(model.forecast(periods), dtype=float)), 0, None)
+        fitted = pd.Series(np.clip(np.asarray(model.fittedvalues, dtype=float), 0, None), index=s.index)
+        resid = float(np.std(s.values - fitted.values, ddof=0))
+        return pd.Series(vals, index=future_idx), fitted, resid
+
+    return _fit_candidate_model(s, periods, "Weighted Moving Average")
+
+
+def evaluate_and_forecast(series, periods=3, model_choice="Auto (Best Back-Test)", dampen=False):
+    """Back-test candidate models on the last 3 months, pick the best (or user-selected), and return full diagnostics."""
+    s_raw = series.dropna().astype(float)
+    if s_raw.empty:
+        return {"fc": pd.Series(dtype=float), "fitted": pd.Series(dtype=float), "method": "No data",
+                "resid": 0.0, "mae": None, "smape": None, "confidence": "Low",
+                "comparison_df": pd.DataFrame(), "dampened_count": 0}
+
+    s, dampened_count = dampen_outliers(s_raw) if dampen else (s_raw, 0)
+    n = len(s)
+
+    candidates = ["Weighted Moving Average", "Linear Trend"]
+    if STATSMODELS_AVAILABLE and n >= 6:
+        candidates.append("Damped Holt Smoothing")
+    if STATSMODELS_AVAILABLE and n >= 24:
+        candidates.append("Holt-Winters Seasonal")
+
+    comp_rows = []
+    if n >= 6:
+        test_h = min(3, max(1, n // 4))
+        train, test = s.iloc[:-test_h], s.iloc[-test_h:]
+        for name in candidates:
+            try:
+                pred, _, _ = _fit_candidate_model(train, test_h, name)
+                y_true = test.values
+                y_pred = pred.values[:len(y_true)]
+                mae = float(np.mean(np.abs(y_true - y_pred)))
+                smape = float(np.mean(200.0 * np.abs(y_true - y_pred) / (np.abs(y_true) + np.abs(y_pred) + 1e-9)))
+                comp_rows.append({"Model": name, "MAE (Cases/Mo)": round(mae, 1), "sMAPE (%)": round(smape, 1)})
+            except Exception:
+                continue
+
+    comp_df = pd.DataFrame(comp_rows).sort_values(["sMAPE (%)", "MAE (Cases/Mo)"]).reset_index(drop=True) if comp_rows else pd.DataFrame()
+
+    if model_choice != "Auto (Best Back-Test)" and model_choice in candidates:
+        chosen = model_choice
+    elif not comp_df.empty:
+        chosen = str(comp_df.iloc[0]["Model"])
+    else:
+        chosen = "Damped Holt Smoothing" if ("Damped Holt Smoothing" in candidates) else "Weighted Moving Average"
+
+    fc, fitted, resid = _fit_candidate_model(s, periods, chosen)
+
+    mae = smape = None
+    if not comp_df.empty and chosen in comp_df["Model"].values:
+        row = comp_df[comp_df["Model"] == chosen].iloc[0]
+        mae, smape = float(row["MAE (Cases/Mo)"]), float(row["sMAPE (%)"])
+
+    if n >= 12 and smape is not None and smape <= 18:
+        confidence = "High"
+    elif n >= 6 and (smape is None or smape <= 35):
+        confidence = "Medium"
+    else:
+        confidence = "Low"
+
+    return {
+        "fc": fc,
+        "fitted": fitted,
+        "method": chosen,
+        "resid": resid,
+        "mae": mae,
+        "smape": smape,
+        "confidence": confidence,
+        "comparison_df": comp_df,
+        "dampened_count": dampened_count,
+    }
 
 
 def forecast_series(series, periods=3):
-    series = series.dropna().astype(float)
-    n = len(series)
-    if n == 0:
-        return pd.Series(dtype=float), "No data", 0.0
-    future_idx = pd.date_range(series.index[-1] + pd.DateOffset(months=1), periods=periods, freq='MS')
-    if n < 4:
-        vals = np.repeat(float(series.iloc[-1]), periods)
-        method = "Naive (last observed month)"
-        resid = float(series.std(ddof=0)) if n > 1 else 0.0
-    elif STATSMODELS_AVAILABLE and n >= 24:
-        try:
-            model = ExponentialSmoothing(series, trend="add", seasonal="add", seasonal_periods=12, damped_trend=True, initialization_method="estimated").fit(optimized=True)
-            vals = np.asarray(model.forecast(periods), dtype=float)
-            resid = float(np.std(series.values - np.asarray(model.fittedvalues, dtype=float), ddof=0))
-            method = "Holt-Winters (damped trend + seasonality)"
-        except Exception:
-            vals, method, resid = _linear_forecast(series, periods)
-    elif STATSMODELS_AVAILABLE and n >= 6:
-        try:
-            model = ExponentialSmoothing(series, trend="add", damped_trend=True, initialization_method="estimated").fit(optimized=True)
-            vals = np.asarray(model.forecast(periods), dtype=float)
-            resid = float(np.std(series.values - np.asarray(model.fittedvalues, dtype=float), ddof=0))
-            method = "Holt exponential smoothing"
-        except Exception:
-            vals, method, resid = _linear_forecast(series, periods)
-    else:
-        vals, method, resid = _linear_forecast(series, periods)
-    vals = np.clip(np.round(vals), 0, None)
-    return pd.Series(vals, index=future_idx), method, resid
+    """Backward-compatible wrapper used by Assistant."""
+    res = evaluate_and_forecast(series, periods=periods, model_choice="Auto (Best Back-Test)", dampen=False)
+    return res["fc"], res["method"], res["resid"]
 
 
-def backtest_mape(series, horizon=3):
-    series = series.dropna().astype(float)
-    if len(series) < horizon + 4:
-        return None
-    train, test = series.iloc[:-horizon], series.iloc[-horizon:]
-    pred, _, _ = forecast_series(train, horizon)
-    if pred.empty:
-        return None
-    mask = test.values > 0
-    if not mask.any():
-        return None
-    return float(np.mean(np.abs((test.values[mask] - pred.values[:len(test)][mask]) / test.values[mask])) * 100)
-
-
-def forecast_by_group(df, group_col, how, horizon, top_n=10, full_index=None):
+def forecast_by_group(df, group_col, how, horizon, top_n=10, full_index=None, dampen=False):
     if df.empty or group_col not in df.columns:
         return pd.DataFrame()
     ranking = df.groupby(group_col).size()
@@ -1050,12 +1224,22 @@ def forecast_by_group(df, group_col, how, horizon, top_n=10, full_index=None):
         s = trim_incomplete_current_month(s)
         if s.empty:
             continue
-        fc, method, _ = forecast_series(s, horizon)
-        row = {group_col: g, "Last month (actual)": int(s.iloc[-1])}
+        res = evaluate_and_forecast(s, periods=horizon, dampen=dampen)
+        fc = res["fc"]
+        last_val = float(s.iloc[-1])
+        avg_fc = float(fc.mean()) if not fc.empty else 0.0
+        pct_vs_last = ((avg_fc - last_val) / last_val * 100.0) if last_val > 0 else (100.0 if avg_fc > 0 else 0.0)
+        signal = "🔴 Rising" if pct_vs_last > 8 else ("🟢 Falling" if pct_vs_last < -8 else "⚪ Stable")
+        row = {
+            group_col: g,
+            "Last Month": int(last_val),
+            "Trend": signal,
+            "vs Last Mo %": round(pct_vs_last, 1),
+        }
         for dt, v in fc.items():
             row[dt.strftime('%b %Y')] = int(v)
-        row["Forecast total"] = int(fc.sum()) if not fc.empty else 0
-        row["Model"] = method
+        row["Forecast Total"] = int(fc.sum()) if not fc.empty else 0
+        row["Model"] = res["method"]
         rows.append(row)
     return pd.DataFrame(rows)
 
@@ -1172,18 +1356,6 @@ def calculate_station_risk_scores(df, lookback_days=90, severity_map=None):
     risk_df = risk_df.sort_values('Risk Score', ascending=False).reset_index().rename(columns={'index': 'STATION'})
     risk_df['Risk Band'] = pd.cut(risk_df['Risk Score'], bins=[-1, 40, 65, 85, 101], labels=['Low', 'Medium', 'High', 'Critical'])
     return risk_df[['STATION', 'cases_recent', 'trend_slope', 'avg_severity', 'Risk Score', 'Risk Band']]
-
-
-def what_if_scenario(hist_series, top_stations_df, reduction_pct, horizon=3):
-    if hist_series.empty:
-        return None, None, None
-    fc_orig, method, resid = forecast_series(hist_series, horizon)
-    if top_stations_df.empty or 'share' not in top_stations_df.columns:
-        return fc_orig, fc_orig, method
-    total_share = top_stations_df['share'].sum()
-    reduction_factor = 1.0 - (total_share * (reduction_pct / 100.0))
-    fc_scenario = (fc_orig * reduction_factor).clip(lower=0).round()
-    return fc_orig, fc_scenario, method
 
 
 def build_seasonality_data(df, group_col=None):
@@ -1937,7 +2109,7 @@ else:
     st.divider()
 
     tab_overview, tab_forecast, tab_map, tab_assistant = st.tabs(
-        ["📊 Overview Dashboard", "🔮 Forecast (3 Months)", "🗺️ Map View", "🤖 Assistant"])
+        ["📊 Overview Dashboard", "🔮 Forecast & Risk", "🗺️ Map View", "🤖 Assistant"])
 
     # ====================== OVERVIEW TAB ======================
     with tab_overview:
@@ -2353,15 +2525,28 @@ else:
 
     # ====================== FORECAST TAB ======================
     with tab_forecast:
-        st.subheader("🔮 Forecast — next 1 to 3 months")
-        st.caption("Uses complete history. All other filters apply.")
-        fc1, fc2, fc3 = st.columns([2, 2, 2])
-        with fc1:
-            horizon = st.slider("Months ahead", min_value=1, max_value=3, value=3, key="fc_horizon")
-        with fc2:
-            level = st.selectbox("Break-up by", ["Division total (no break-up)", "Station", "Department", "Jurisdiction", "Error Main Category"], key="fc_level")
-        with fc3:
-            top_n = st.number_input("Top N groups", min_value=3, max_value=25, value=10, step=1, key="fc_topn")
+        st.markdown("""
+        <div class="fc-hero">
+            <div class="fc-hero-title">🔮 Predictive Safety Forecast &amp; Risk Intelligence</div>
+            <div class="fc-hero-sub">Auto-best back-tested forecasting, outlier dampening, targeted What-If simulation &amp; chronic gear detection</div>
+        </div>
+        """, unsafe_allow_html=True)
+
+        c_ctrl1, c_ctrl2, c_ctrl3, c_ctrl4 = st.columns([1.4, 1.8, 1.8, 1.4])
+        with c_ctrl1:
+            horizon = st.slider("Forecast Horizon (Months)", min_value=1, max_value=6, value=3, key="fc_horizon")
+        with c_ctrl2:
+            model_choice = st.selectbox(
+                "Forecasting Model",
+                ["Auto (Best Back-Test)", "Damped Holt Smoothing", "Holt-Winters Seasonal", "Weighted Moving Average", "Linear Trend"],
+                key="fc_model_choice"
+            )
+        with c_ctrl3:
+            level = st.selectbox("Break-up Forecast By", ["Division total (no break-up)", "Station", "Department", "Jurisdiction", "Error Main Category"], key="fc_level")
+        with c_ctrl4:
+            st.write("")
+            dampen_spikes = st.checkbox("Dampen abnormal spikes", value=True, key="fc_dampen",
+                                        help="Caps extreme historical spike months (> mean + 2σ) before fitting so one unusual month doesn't distort the forecast.")
 
         global_month_index = get_global_month_index(forecast_base_df)
         hist_raw = build_monthly_series(forecast_base_df, how="count", full_index=global_month_index)
@@ -2371,53 +2556,139 @@ else:
         if hist.empty:
             st.warning("Not enough dated records to build a forecast.")
         else:
-            if trimmed_partial_month:
-                st.caption(f"ℹ️ **{hist_raw.index[-1].strftime('%B %Y')}** is still in progress, so it's excluded from training.")
-            fc, method, resid = forecast_series(hist, horizon)
-            mape = backtest_mape(hist, horizon=min(3, max(1, len(hist) // 4)))
+            res = evaluate_and_forecast(hist, periods=horizon, model_choice=model_choice, dampen=dampen_spikes)
+            fc, fitted, method, resid = res["fc"], res["fitted"], res["method"], res["resid"]
+            mae, smape, conf = res["mae"], res["smape"], res["confidence"]
+
+            change = ((fc.mean() - hist.iloc[-1]) / hist.iloc[-1] * 100) if hist.iloc[-1] else 0.0
+            trend_arrow = "▲" if change > 0 else ("▼" if change < 0 else "●")
+            trend_color = "#c62828" if change > 5 else ("#2e7d32" if change < -5 else "#0277bd")
+            badge_cls = "fc-badge-high" if conf == "High" else ("fc-badge-med" if conf == "Medium" else "fc-badge-low")
+
             k1, k2, k3, k4 = st.columns(4)
             with k1:
-                st.metric("Months of history", f"{len(hist)}")
+                st.markdown(f"""
+                <div class="fc-kpi-card" style="border-left-color:#01579b;">
+                    <div class="fc-kpi-label">Last Full Month</div>
+                    <div class="fc-kpi-val">{int(hist.iloc[-1]):,}</div>
+                    <div class="fc-kpi-sub">{hist.index[-1].strftime('%B %Y')} ({len(hist)} mo history)</div>
+                </div>""", unsafe_allow_html=True)
             with k2:
-                st.metric("Last month Cases", f"{int(hist.iloc[-1]):,}")
+                st.markdown(f"""
+                <div class="fc-kpi-card" style="border-left-color:#0288d1;">
+                    <div class="fc-kpi-label">Next {horizon} Mo Predicted</div>
+                    <div class="fc-kpi-val">{int(fc.sum()):,}</div>
+                    <div class="fc-kpi-sub">Avg {fc.mean():.0f} cases / month</div>
+                </div>""", unsafe_allow_html=True)
             with k3:
-                st.metric(f"Next {horizon} months (predicted)", f"{int(fc.sum()):,}")
+                st.markdown(f"""
+                <div class="fc-kpi-card" style="border-left-color:{trend_color};">
+                    <div class="fc-kpi-label">Projected Shift</div>
+                    <div class="fc-kpi-val" style="color:{trend_color};">{trend_arrow} {change:+.1f}%</div>
+                    <div class="fc-kpi-sub">Predicted avg vs last full month</div>
+                </div>""", unsafe_allow_html=True)
             with k4:
-                change = ((fc.mean() - hist.iloc[-1]) / hist.iloc[-1] * 100) if hist.iloc[-1] else 0
-                st.metric("vs last month", f"{change:+.1f}%")
-            st.info(f"**Model used:** {method}" + (f"  •  **Back-test MAPE:** {mape:.1f}%" if mape is not None else ""))
+                mae_txt = f"±{mae:.0f} cases/mo" if mae is not None else "N/A"
+                smape_txt = f"sMAPE {smape:.1f}%" if smape is not None else "Short history"
+                st.markdown(f"""
+                <div class="fc-kpi-card" style="border-left-color:#00695c;">
+                    <div class="fc-kpi-label">Model Accuracy</div>
+                    <div class="fc-kpi-val" style="font-size:1.35rem;color:#00695c;">{mae_txt}</div>
+                    <div class="fc-kpi-sub">{smape_txt} &nbsp;<span class="fc-badge {badge_cls}">{conf} Confidence</span></div>
+                </div>""", unsafe_allow_html=True)
+
+            notes = []
+            if trimmed_partial_month:
+                notes.append(f"Excluded partial month: <b>{hist_raw.index[-1].strftime('%b %Y')}</b>")
+            if res["dampened_count"]:
+                notes.append(f"Dampened <b>{res['dampened_count']}</b> abnormal spike month(s)")
+            note_html = " &nbsp;•&nbsp; ".join(notes) if notes else "All full months included"
+            st.markdown(f"""
+            <div class="fc-model-bar">
+                <div>🧠 <b>Selected Model:</b> {method}</div>
+                <div style="color:#546e7a;font-size:0.95rem;">{note_html}</div>
+            </div>""", unsafe_allow_html=True)
+
+            if not res["comparison_df"].empty:
+                with st.expander("📊 View Back-Test Model Comparison (Last 3 Months Holdout)"):
+                    st.dataframe(res["comparison_df"], use_container_width=True, hide_index=True)
 
             anchor_x = [hist.index[-1]] + list(fc.index)
             anchor_y = [float(hist.iloc[-1])] + [float(v) for v in fc.values]
             margins = [0.0] + [1.96 * resid * np.sqrt(i + 1) for i in range(len(fc))]
             upper = [y + m for y, m in zip(anchor_y, margins)]
             lower = [max(0.0, y - m) for y, m in zip(anchor_y, margins)]
+
             fig_fc = go.Figure()
-            fig_fc.add_trace(go.Scatter(x=list(anchor_x) + list(anchor_x)[::-1], y=upper + lower[::-1], fill='toself', fillcolor='rgba(2, 136, 209, 0.18)', line=dict(color='rgba(0,0,0,0)'), hoverinfo='skip', name='95% confidence'))
-            fig_fc.add_trace(go.Scatter(x=hist.index, y=hist.values, mode='lines+markers', name='Actual', line=dict(color='#0277bd', width=3), marker=dict(size=8)))
-            fig_fc.add_trace(go.Scatter(x=anchor_x, y=anchor_y, mode='lines+markers+text', name='Forecast', line=dict(color='#0288d1', width=3, dash='dash'), marker=dict(size=10), text=[""] + [f"{int(v):,}" for v in fc.values], textposition='top center'))
-            fig_fc.update_layout(height=470, hovermode='x unified', xaxis_title="Month", yaxis_title="Monthly Cases", legend=dict(orientation='h', y=1.12), paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)', font_color='#0d1b2a')
+            fig_fc.add_trace(go.Scatter(
+                x=list(anchor_x) + list(anchor_x)[::-1],
+                y=upper + lower[::-1],
+                fill='toself', fillcolor='rgba(2, 136, 209, 0.16)',
+                line=dict(color='rgba(0,0,0,0)'), hoverinfo='skip', name='95% Confidence Band'
+            ))
+            if not fitted.empty:
+                fig_fc.add_trace(go.Scatter(
+                    x=fitted.index, y=fitted.values, mode='lines',
+                    name='Model Fit (Historical)', line=dict(color='#90a4ae', width=2, dash='dot')
+                ))
+            fig_fc.add_trace(go.Scatter(
+                x=hist.index, y=hist.values, mode='lines+markers',
+                name='Actual Cases', line=dict(color='#01579b', width=3), marker=dict(size=7)
+            ))
+            fig_fc.add_trace(go.Scatter(
+                x=anchor_x, y=anchor_y, mode='lines+markers+text',
+                name='Forecast', line=dict(color='#ef6c00', width=3.5, dash='dash'),
+                marker=dict(size=9, symbol='diamond'),
+                text=[""] + [f"{int(v):,}" for v in fc.values], textposition='top center'
+            ))
+            fig_fc.update_layout(
+                height=460, hovermode='x unified',
+                xaxis_title="Month", yaxis_title="Monthly Cases",
+                legend=dict(orientation='h', y=1.12, x=0),
+                paper_bgcolor='#ffffff', plot_bgcolor='#fafdff', font_color='#0d1b2a',
+                margin=dict(t=45, b=40, l=50, r=25)
+            )
             st.plotly_chart(fig_fc, use_container_width=True)
 
-            fc_table = pd.DataFrame({"Month": [d.strftime('%B %Y') for d in fc.index], "Predicted Cases": [int(v) for v in fc.values],
-                                     "Lower estimate": [int(max(0, v - 1.96 * resid * np.sqrt(i + 1))) for i, v in enumerate(fc.values)],
-                                     "Upper estimate": [int(v + 1.96 * resid * np.sqrt(i + 1)) for i, v in enumerate(fc.values)]})
-            st.markdown('<p class="section-header">Predicted values</p>', unsafe_allow_html=True)
-            st.dataframe(fc_table.style.format({"Predicted Cases": "{:,}", "Lower estimate": "{:,}", "Upper estimate": "{:,}"}), use_container_width=True, hide_index=True)
+            fc_table = pd.DataFrame({
+                "Month": [d.strftime('%B %Y') for d in fc.index],
+                "Predicted Cases": [int(v) for v in fc.values],
+                "Lower (95%)": [int(max(0, v - 1.96 * resid * np.sqrt(i + 1))) for i, v in enumerate(fc.values)],
+                "Upper (95%)": [int(v + 1.96 * resid * np.sqrt(i + 1)) for i, v in enumerate(fc.values)],
+            })
+            st.markdown('<p class="section-header">Predicted Monthly Values</p>', unsafe_allow_html=True)
+            st.dataframe(fc_table.style.format({"Predicted Cases": "{:,}", "Lower (95%)": "{:,}", "Upper (95%)": "{:,}"}),
+                         use_container_width=True, hide_index=True)
 
             group_map = {"Station": "STATION", "Department": "DEPARTMENT", "Jurisdiction": "JURISDICTION", "Error Main Category": "ERROR MAIN CATEGORY"}
             group_table = pd.DataFrame()
             if level in group_map:
                 gcol = group_map[level]
                 st.markdown("---")
-                st.markdown(f'<p class="section-header">Forecast by {level} (top {int(top_n)})</p>', unsafe_allow_html=True)
-                with st.spinner("Fitting models..."):
-                    group_table = forecast_by_group(forecast_base_df, gcol, "count", horizon, int(top_n), full_index=global_month_index)
+                gc1, gc2 = st.columns([2, 2])
+                with gc1:
+                    top_n = st.number_input("Top N groups", min_value=3, max_value=25, value=10, step=1, key="fc_topn")
+                with gc2:
+                    sort_mode = st.radio("Sort by", ["Highest Predicted Total", "Biggest Rising Jump"], horizontal=True, key="fc_sort_mode")
+
+                st.markdown(f'<p class="section-header">Forecast by {level} (Top {int(top_n)})</p>', unsafe_allow_html=True)
+                with st.spinner("Evaluating group models..."):
+                    group_table = forecast_by_group(forecast_base_df, gcol, "count", horizon, int(top_n),
+                                                    full_index=global_month_index, dampen=dampen_spikes)
                 if group_table.empty:
                     st.info("Not enough history for group-wise forecast.")
                 else:
-                    num_cols = [c for c in group_table.columns if c not in (gcol, "Model")]
-                    st.dataframe(group_table.style.format({c: "{:,}" for c in num_cols}).background_gradient(subset=["Forecast total"], cmap='YlOrRd'), use_container_width=True, hide_index=True)
+                    if sort_mode == "Biggest Rising Jump":
+                        group_table = group_table.sort_values("vs Last Mo %", ascending=False).reset_index(drop=True)
+                    else:
+                        group_table = group_table.sort_values("Forecast Total", ascending=False).reset_index(drop=True)
+                    num_cols = [c for c in group_table.columns if c not in (gcol, "Model", "Trend", "vs Last Mo %")]
+                    fmt_dict = {c: "{:,}" for c in num_cols}
+                    fmt_dict["vs Last Mo %"] = "{:+.1f}%"
+                    st.dataframe(
+                        group_table.style.format(fmt_dict).background_gradient(subset=["Forecast Total"], cmap='YlOrRd'),
+                        use_container_width=True, hide_index=True
+                    )
 
             st.markdown("---")
             col_fb1, col_fb2, col_fb3 = st.columns([1, 3, 1])
@@ -2430,10 +2701,64 @@ else:
                     if not group_table.empty:
                         write_styled_sheet(writer, group_table, 'Group_Forecast')
                 fout.seek(0)
-                st.download_button(label="⬇️ Download Forecast Report", data=fout.getvalue(),
+                st.download_button(label="⬇️ Download Forecast Report (Excel)", data=fout.getvalue(),
                                    file_name=f"DRISHTI_Forecast_{pd.Timestamp.now().strftime('%Y%m%d_%H%M')}.xlsx",
                                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                                    type="primary", use_container_width=True)
+
+            # Targeted What-If Simulator
+            st.markdown("---")
+            st.markdown('<p class="section-header">🧪 Targeted What-If Simulator</p>', unsafe_allow_html=True)
+            w1, w2, w3 = st.columns([2, 2, 2])
+            with w1:
+                wi_mode = st.selectbox("Target Focus", ["Top N Stations", "Specific Department", "Specific Error Category"], key="wi_mode")
+            with w2:
+                if wi_mode == "Top N Stations":
+                    wi_target = st.number_input("Top N stations", 1, 10, 3, key="whatif_n")
+                elif wi_mode == "Specific Department":
+                    dept_opts = sorted(forecast_base_df['DEPARTMENT'].dropna().unique().tolist()) if 'DEPARTMENT' in forecast_base_df.columns else []
+                    wi_target = st.selectbox("Select Department", dept_opts or ["N/A"], key="wi_dept")
+                else:
+                    err_opts = sorted(forecast_base_df['ERROR MAIN CATEGORY'].dropna().unique().tolist()) if 'ERROR MAIN CATEGORY' in forecast_base_df.columns else []
+                    wi_target = st.selectbox("Select Error Category", err_opts or ["N/A"], key="wi_err")
+            with w3:
+                red_pct = st.slider("Target Reduction %", 10, 70, 30, 5, key="whatif_pct")
+
+            last_month_start = hist.index[-1]
+            last_month_data = forecast_base_df[(forecast_base_df['DATE'] >= last_month_start) & (forecast_base_df['DATE'] < last_month_start + pd.DateOffset(months=1))]
+            if not last_month_data.empty:
+                if wi_mode == "Top N Stations" and 'STATION' in last_month_data.columns:
+                    shares = (last_month_data.groupby('STATION').size() / len(last_month_data)).sort_values(ascending=False).head(int(wi_target))
+                    target_share = float(shares.sum())
+                    target_desc = f"Top {int(wi_target)} stations ({', '.join(shares.index.tolist())})"
+                elif wi_mode == "Specific Department" and 'DEPARTMENT' in last_month_data.columns:
+                    target_share = float((last_month_data['DEPARTMENT'] == wi_target).mean())
+                    target_desc = f"Department: {wi_target}"
+                elif wi_mode == "Specific Error Category" and 'ERROR MAIN CATEGORY' in last_month_data.columns:
+                    target_share = float((last_month_data['ERROR MAIN CATEGORY'] == wi_target).mean())
+                    target_desc = f"Error: {wi_target}"
+                else:
+                    target_share, target_desc = 0.0, "N/A"
+
+                fc_orig = fc
+                fc_scen = (fc_orig * (1.0 - target_share * (red_pct / 100.0))).clip(lower=0).round()
+                delta = int(fc_orig.sum() - fc_scen.sum())
+                pct_drop = (delta / fc_orig.sum() * 100) if fc_orig.sum() else 0.0
+
+                wc1, wc2, wc3 = st.columns(3)
+                wc1.metric("Baseline Forecast", f"{int(fc_orig.sum()):,}")
+                wc2.metric("Projected After Action", f"{int(fc_scen.sum()):,}", delta=f"-{delta:,} cases")
+                wc3.metric("Overall Division Drop", f"{pct_drop:.1f}%")
+
+                fig_wi = go.Figure()
+                fig_wi.add_trace(go.Scatter(x=hist.index[-12:], y=hist.values[-12:], name="Actual (Last 12 Mo)", line=dict(color="#01579b", width=3)))
+                fig_wi.add_trace(go.Scatter(x=fc_orig.index, y=fc_orig.values, name="Baseline Forecast", line=dict(color="#ef6c00", dash="dash", width=2.5)))
+                fig_wi.add_trace(go.Scatter(x=fc_scen.index, y=fc_scen.values, name="Target Scenario", line=dict(color="#2e7d32", width=3.5)))
+                fig_wi.update_layout(height=380, hovermode="x unified",
+                                     title=f"Impact of {red_pct}% reduction in {target_desc}",
+                                     paper_bgcolor='#ffffff', plot_bgcolor='#fafdff', font_color='#0d1b2a')
+                st.plotly_chart(fig_wi, use_container_width=True)
+                st.caption(f"Target share of last full month's cases: **{target_share*100:.1f}%** ({target_desc})")
 
         # Risk Score
         st.markdown("---")
@@ -2450,42 +2775,8 @@ else:
             st.dataframe(styled, use_container_width=True, hide_index=True)
             top_risk = risk_df.head(15)
             fig_risk = px.bar(top_risk, x="Risk Score", y="STATION", orientation="h", color="Risk Score", color_continuous_scale="RdYlGn_r", text="Risk Score", title="Top 15 Stations by Risk Score")
-            fig_risk.update_layout(height=480, yaxis={'categoryorder': 'total ascending'}, paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)')
+            fig_risk.update_layout(height=480, yaxis={'categoryorder': 'total ascending'}, paper_bgcolor='#ffffff', plot_bgcolor='#fafdff')
             st.plotly_chart(fig_risk, use_container_width=True)
-
-        # What-If
-        st.markdown("---")
-        st.markdown('<p class="section-header">🧪 What-If Scenario</p>', unsafe_allow_html=True)
-        col_w1, col_w2, col_w3 = st.columns([2, 2, 2])
-        with col_w1:
-            n_top = st.number_input("Reduce cases at Top N stations", 1, 10, 3, key="whatif_n")
-        with col_w2:
-            red_pct = st.slider("Reduction %", 10, 70, 30, 5, key="whatif_pct")
-        with col_w3:
-            st.write("")
-            run_whatif = st.button("Run Scenario", type="primary", key="run_whatif")
-        if run_whatif and not hist.empty:
-            last_month_start = hist.index[-1]
-            last_month_data = forecast_base_df[(forecast_base_df['DATE'] >= last_month_start) & (forecast_base_df['DATE'] < last_month_start + pd.DateOffset(months=1))]
-            if not last_month_data.empty and 'STATION' in last_month_data.columns:
-                stn_share = (last_month_data.groupby('STATION').size() / len(last_month_data)).sort_values(ascending=False).head(n_top)
-                top_df = stn_share.reset_index()
-                top_df.columns = ['STATION', 'share']
-                fc_orig, fc_scen, method = what_if_scenario(hist, top_df, red_pct, horizon)
-                if fc_orig is not None:
-                    delta = int(fc_orig.sum() - fc_scen.sum())
-                    pct_drop = (delta / fc_orig.sum() * 100) if fc_orig.sum() else 0
-                    c1, c2, c3 = st.columns(3)
-                    c1.metric("Original Forecast", f"{int(fc_orig.sum()):,}")
-                    c2.metric("After Reduction", f"{int(fc_scen.sum()):,}", delta=f"-{delta:,}")
-                    c3.metric("Overall Volume Drop", f"{pct_drop:.1f}%")
-                    fig_wi = go.Figure()
-                    fig_wi.add_trace(go.Scatter(x=hist.index, y=hist.values, name="Actual", line=dict(color="#0277bd", width=3)))
-                    fig_wi.add_trace(go.Scatter(x=fc_orig.index, y=fc_orig.values, name="Original Forecast", line=dict(color="#0288d1", dash="dash", width=2)))
-                    fig_wi.add_trace(go.Scatter(x=fc_scen.index, y=fc_scen.values, name="Scenario Forecast", line=dict(color="#1E8449", width=3)))
-                    fig_wi.update_layout(height=420, hovermode="x unified", title=f"If Top {n_top} stations reduce cases by {red_pct}%", paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)')
-                    st.plotly_chart(fig_wi, use_container_width=True)
-                    st.info(f"Top stations used: {', '.join(top_df['STATION'].tolist())} (combined share: {top_df['share'].sum()*100:.1f}%)")
 
         # Seasonality
         st.markdown("---")
@@ -2504,7 +2795,7 @@ else:
             st.info("Not enough data for seasonality view.")
         else:
             fig_season = px.imshow(season_pivot, labels=dict(x=season_group, y="Month", color="Cases"), color_continuous_scale="YlOrRd", aspect="auto", title=f"Cases by Month × {season_group}")
-            fig_season.update_layout(height=420, paper_bgcolor='rgba(0,0,0,0)')
+            fig_season.update_layout(height=420, paper_bgcolor='#ffffff')
             st.plotly_chart(fig_season, use_container_width=True)
             st.caption("Darker cells = higher historical case volume.")
 
@@ -2544,7 +2835,7 @@ else:
             )
             fig_cg.update_traces(textposition="outside", cliponaxis=False)
             fig_cg.update_layout(height=460, yaxis_title="", coloraxis_showscale=False,
-                                 paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)', font_color='#0d1b2a')
+                                 paper_bgcolor='#ffffff', plot_bgcolor='#fafdff', font_color='#0d1b2a')
             st.plotly_chart(fig_cg, use_container_width=True)
 
             st.download_button(
