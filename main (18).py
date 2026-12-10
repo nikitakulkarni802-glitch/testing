@@ -1,4 +1,3 @@
-import re
 import pandas as pd
 import numpy as np
 import streamlit as st
@@ -20,7 +19,6 @@ from pptx.dml.color import RGBColor
 from pptx.enum.text import PP_ALIGN
 from pptx.enum.shapes import MSO_SHAPE
 from drishti_assistant_ui import render_assistant_tab
-
 try:
     from zoneinfo import ZoneInfo
     IST = ZoneInfo("Asia/Kolkata")
@@ -47,7 +45,7 @@ st.markdown("""
 @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap');
 
 .stApp {
-    background: linear-gradient(135deg, #e0f7fa 0%, #b3e5fc 40%, #e1f5fe 100%);
+    background: #ffffff;
     color: #0d1b2a;
     font-family: 'Rajdhani', sans-serif;
 }
@@ -162,7 +160,7 @@ div[data-testid="stMetric"] div[data-testid="stMetricValue"] {
 }
 
 section[data-testid="stSidebar"] {
-    background: linear-gradient(180deg, #e0f7fa 0%, #b3e5fc 100%);
+    background: #ffffff;
     border-right: 1px solid #81d4fa;
 }
 
@@ -199,7 +197,7 @@ section[data-testid="stSidebar"] .stMarkdown h2 {
     height: 8px;
 }
 ::-webkit-scrollbar-track {
-    background: #e0f7fa;
+    background: #ffffff;
 }
 ::-webkit-scrollbar-thumb {
     background: #0288d1;
@@ -246,83 +244,6 @@ section[data-testid="stSidebar"] .stMarkdown h2 {
     margin: 0 auto 1rem auto;
     background: linear-gradient(90deg, transparent, #0288d1, #ffc107, #0288d1, transparent);
     border-radius: 10px;
-}
-
-/* ========== UPGRADED FORECAST UI ========== */
-.fc-hero {
-    background: linear-gradient(135deg, #0d2137 0%, #01579b 60%, #0288d1 100%);
-    border-radius: 18px;
-    padding: 20px 24px;
-    color: #ffffff;
-    margin-bottom: 16px;
-    box-shadow: 0 8px 24px rgba(1, 87, 155, 0.22);
-    border-bottom: 3px solid #ffc107;
-}
-.fc-hero-title {
-    font-family: 'Orbitron', sans-serif;
-    font-size: 1.55rem;
-    font-weight: 800;
-    color: #ffffff !important;
-    margin: 0 0 4px 0;
-    letter-spacing: 1px;
-}
-.fc-hero-sub {
-    font-family: 'Rajdhani', sans-serif;
-    font-size: 1.05rem;
-    color: #b3e5fc !important;
-    margin: 0;
-}
-.fc-kpi-card {
-    background: #ffffff;
-    border-radius: 16px;
-    padding: 16px 18px;
-    border: 1px solid #b3e5fc;
-    border-left: 5px solid #0288d1;
-    box-shadow: 0 4px 14px rgba(2, 119, 189, 0.10);
-    margin-bottom: 10px;
-}
-.fc-kpi-label {
-    font-size: 0.85rem;
-    font-weight: 700;
-    color: #546e7a;
-    text-transform: uppercase;
-    letter-spacing: 0.8px;
-}
-.fc-kpi-val {
-    font-family: 'Orbitron', sans-serif;
-    font-size: 1.75rem;
-    font-weight: 800;
-    color: #01579b;
-    margin: 4px 0 2px 0;
-}
-.fc-kpi-sub {
-    font-size: 0.92rem;
-    font-weight: 600;
-    color: #37474f;
-}
-.fc-badge {
-    display: inline-block;
-    padding: 3px 11px;
-    border-radius: 999px;
-    font-size: 0.85rem;
-    font-weight: 700;
-    letter-spacing: 0.5px;
-}
-.fc-badge-high { background: #e8f5e9; color: #1b5e20; border: 1px solid #81c784; }
-.fc-badge-med  { background: #fff8e1; color: #e65100; border: 1px solid #ffd54f; }
-.fc-badge-low  { background: #ffebee; color: #b71c1c; border: 1px solid #ef9a9a; }
-.fc-model-bar {
-    background: #ffffff;
-    border: 1px solid #81d4fa;
-    border-radius: 12px;
-    padding: 12px 16px;
-    margin: 10px 0 14px 0;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 14px;
-    align-items: center;
-    justify-content: space-between;
-    box-shadow: 0 2px 8px rgba(2, 119, 189, 0.08);
 }
 </style>
 """, unsafe_allow_html=True)
@@ -462,6 +383,9 @@ ENGG_ADEN = {
     "LC34": "ADEN/LUR", "LC 34": "ADEN/LUR",
     "LC70": "ADEN/PVR", "LC 70": "ADEN/PVR",
     "LC40": "Sr.ADEN KWV BG", "LC 40": "Sr.ADEN KWV BG",
+    # LC-59 (HGL) and LC-74 (DUD)
+    "LC-59": "ADEN/LUR", "LC59": "ADEN/LUR", "LC 59": "ADEN/LUR",
+    "LC-74": "ADEN S SUR", "LC74": "ADEN S SUR", "LC 74": "ADEN S SUR",
 }
 
 ELECT_G_SSE = {
@@ -496,6 +420,9 @@ ELECT_G_SSE = {
     "LC-34": "SSE/ELECT/LUR", "LC34": "SSE/ELECT/LUR",
     "LC-70": "SSE/ELECT/KWV", "LC70": "SSE/ELECT/KWV",
     "LC-40": "SSE/ELECT/KWV", "LC40": "SSE/ELECT/KWV",
+    # LC-59 (HGL) and LC-74 (DUD)
+    "LC-59": "SSE/ELECT/LUR", "LC59": "SSE/ELECT/LUR",
+    "LC-74": "SSE/ELECT/SUR", "LC74": "SSE/ELECT/SUR",
 }
 
 ELECT_TRD_SSE = {
@@ -530,6 +457,9 @@ ELECT_TRD_SSE = {
     "LC-34": "SSE/TRD/DRSV", "LC34": "SSE/TRD/DRSV",
     "LC-70": "SSE/TRD/KWV", "LC70": "SSE/TRD/KWV",
     "LC-40": "SSE/TRD/KWV", "LC40": "SSE/TRD/KWV",
+    # LC-59 (HGL) and LC-74 (DUD)
+    "LC-59": "SSE/TRD/LUR", "LC59": "SSE/TRD/LUR",
+    "LC-74": "SSE/TRD/DUD", "LC74": "SSE/TRD/DUD",
 }
 
 OPERATING_TI = {
@@ -560,6 +490,9 @@ OPERATING_TI = {
     "LC-34": "TI/LUR", "LC34": "TI/LUR",
     "LC-70": "TI/PVR", "LC70": "TI/PVR",
     "LC-40": "TI/KWV", "LC40": "TI/KWV",
+    # LC-59 (HGL) and LC-74 (DUD)
+    "LC-59": "TI/LUR", "LC59": "TI/LUR",
+    "LC-74": "TI/KLBG", "LC74": "TI/KLBG",
 }
 
 SNT_ADSTE = {
@@ -609,8 +542,10 @@ SNT_ADSTE = {
     "LC-34": "ADSTE/KWV-II (LC-34(DKY)-LUR)", "LC34": "ADSTE/KWV-II (LC-34(DKY)-LUR)",
     "LC-70": "ADSTE/SUR (TKWD-MKPT & MLB-MRJ)", "LC70": "ADSTE/SUR (TKWD-MKPT & MLB-MRJ)",
     "LC-40": "ADSTE/KWV-I (KWV-BRB)", "LC40": "ADSTE/KWV-I (KWV-BRB)",
+    # LC-59 (HGL) and LC-74 (DUD)
+    "LC-59": "ADSTE/KWV-II (LC-34(DKY)-LUR)", "LC59": "ADSTE/KWV-II (LC-34(DKY)-LUR)",
+    "LC-74": "ADSTE/KLBG (WADI-HG)", "LC74": "ADSTE/KLBG (WADI-HG)",
 }
-
 
 def get_jurisdiction(station, department):
     if pd.isna(station) or str(station).strip() == "":
@@ -625,7 +560,7 @@ def get_jurisdiction(station, department):
     if is_lc:
         digits = "".join(ch for ch in stn if ch.isdigit())
         if digits:
-            lc_key = f"LC-{int(digits)}"
+            lc_key  = f"LC-{int(digits)}"
             lc_key2 = f"LC{int(digits)}"
             candidates = (lc_key, lc_key2, stn, raw, raw.upper())
         else:
@@ -633,13 +568,11 @@ def get_jurisdiction(station, department):
     else:
         candidates = (stn, raw, raw.upper())
     dept = str(department).strip().upper() if pd.notna(department) else ""
-
     def _lookup(d):
         for k in candidates:
             if k in d:
                 return d[k]
         return None
-
     if "OPTG" in dept or "OPERATING" in dept:
         return _lookup(OPERATING_TI) or "Unclassified"
     if "ENGG" in dept or "ENGINEERING" in dept or "ADEN" in dept:
@@ -655,21 +588,23 @@ def get_jurisdiction(station, department):
         return _lookup(ENGG_ADEN) or "Unclassified"
     return "Unclassified"
 
-
 # ====================== REPORT FUNCTIONS ======================
 def generate_one_page_report(df, from_date, to_date, user_name):
-    """Professional multi-page A4 Health Report – modern colour scheme"""
+    """Professional multi-page A4 Health Report – project theme colours"""
     buffer = BytesIO()
 
-    NAVY      = '#0B1C2C'
-    PRIMARY   = '#0D47A1'
-    ACCENT    = '#0277BD'
-    TEAL      = '#00695C'
-    LIGHT_BG  = '#F4F7FB'
-    CARD_BG   = '#FFFFFF'
-    GRAY      = '#546E7A'
-    DARK      = '#1A237E'
-    TABLE_ALT = '#E8F0FE'
+    # ========== PALETTE (matches the original DRISHTI theme) ==========
+    NAVY      = '#0D2137'
+    PRIMARY   = '#1A5276'
+    ACCENT    = '#2874A6'
+    TEAL      = '#1E8449'
+    GREEN     = '#1E8449'
+    LIGHT_BG  = '#FFFFFF'
+    CARD_BG   = '#EBF5FB'
+    GRAY      = '#5D6D7E'
+    DARK      = '#1C2833'
+    TABLE_ALT = '#EBF5FB'
+    SUB_TEXT  = '#AED6F1'
 
     total_cases = len(df)
     top_station = "N/A"
@@ -716,6 +651,7 @@ def generate_one_page_report(df, from_date, to_date, user_name):
     gen_text = f"Generated: {datetime.now(IST).strftime('%d %b %Y, %H:%M')} IST   |   By: {user_name}"
 
     def draw_header_footer(fig, page_num, total_pages):
+        # Header
         header = mpatches.FancyBboxPatch((0, 0.935), 1, 0.065,
                                          boxstyle="square,pad=0", facecolor=NAVY,
                                          transform=fig.transFigure, clip_on=False)
@@ -723,12 +659,13 @@ def generate_one_page_report(df, from_date, to_date, user_name):
         fig.text(0.04, 0.968, "DRISHTI", fontsize=15, fontweight='bold',
                  color='white', ha='left', va='center', transform=fig.transFigure)
         fig.text(0.04, 0.948, "Health Report  •  Safety Branch", fontsize=7.5,
-                 color='#90CAF9', ha='left', va='center', transform=fig.transFigure)
+                 color=SUB_TEXT, ha='left', va='center', transform=fig.transFigure)
         fig.text(0.96, 0.968, "Central Railway", fontsize=9, fontweight='bold',
                  color='white', ha='right', va='center', transform=fig.transFigure)
         fig.text(0.96, 0.948, "Solapur Division", fontsize=7.5,
-                 color='#90CAF9', ha='right', va='center', transform=fig.transFigure)
+                 color=SUB_TEXT, ha='right', va='center', transform=fig.transFigure)
 
+        # Footer
         footer = mpatches.FancyBboxPatch((0, 0), 1, 0.038,
                                          boxstyle="square,pad=0", facecolor=NAVY,
                                          transform=fig.transFigure, clip_on=False)
@@ -736,7 +673,7 @@ def generate_one_page_report(df, from_date, to_date, user_name):
         fig.text(0.04, 0.019, "Prepared by Safety Branch  |  Central Railway, Solapur Division",
                  fontsize=7, color='white', ha='left', va='center', transform=fig.transFigure)
         fig.text(0.96, 0.019, f"CONFIDENTIAL  •  Page {page_num} of {total_pages}",
-                 fontsize=7, color='#90CAF9', ha='right', va='center', transform=fig.transFigure)
+                 fontsize=7, color=SUB_TEXT, ha='right', va='center', transform=fig.transFigure)
 
     with PdfPages(buffer) as pdf:
         # ===================== PAGE 1 =====================
@@ -744,6 +681,7 @@ def generate_one_page_report(df, from_date, to_date, user_name):
         fig1.patch.set_facecolor(LIGHT_BG)
         draw_header_footer(fig1, 1, 2)
 
+        # Sub-header
         fig1.text(0.04, 0.915, f"Department: {dept_title}", fontsize=9.5, fontweight='bold',
                   color=PRIMARY, ha='left', va='center', transform=fig1.transFigure)
         fig1.text(0.04, 0.898, period_text, fontsize=8, color=GRAY,
@@ -753,6 +691,7 @@ def generate_one_page_report(df, from_date, to_date, user_name):
         fig1.add_artist(plt.Line2D([0.04, 0.96], [0.888, 0.888], color=ACCENT,
                                    linewidth=1.8, transform=fig1.transFigure))
 
+        # KPI Cards
         change_label = "Total Cases"
         if pct_change is not None:
             arrow = "▲" if pct_change > 0 else ("▼" if pct_change < 0 else "●")
@@ -767,6 +706,7 @@ def generate_one_page_report(df, from_date, to_date, user_name):
 
         for i, (value, label, color) in enumerate(metrics):
             x = 0.04 + i * 0.24
+            # Card background
             card = mpatches.FancyBboxPatch(
                 (x, 0.805), 0.22, 0.065,
                 boxstyle="round,pad=0.008",
@@ -774,6 +714,7 @@ def generate_one_page_report(df, from_date, to_date, user_name):
                 transform=fig1.transFigure, zorder=2
             )
             fig1.add_artist(card)
+            # Left accent bar
             strip = mpatches.FancyBboxPatch(
                 (x, 0.805), 0.009, 0.065,
                 boxstyle="square,pad=0",
@@ -786,10 +727,13 @@ def generate_one_page_report(df, from_date, to_date, user_name):
             fig1.text(x + 0.115, 0.820, label, fontsize=7, color=GRAY,
                       ha='center', va='center', transform=fig1.transFigure)
 
+        # ---------- Top 10 Stations (better colour bars) ----------
         ax1 = fig1.add_axes([0.07, 0.48, 0.52, 0.28])
         if not df.empty and 'STATION' in df.columns:
             top10 = df['STATION'].value_counts().nlargest(10)
             y_pos = np.arange(len(top10))
+
+            # Modern deep-blue gradient
             colors = plt.cm.Blues(np.linspace(0.45, 0.90, len(top10)))[::-1]
 
             bars = ax1.barh(y_pos, top10.values[::-1], color=colors, height=0.68,
@@ -813,10 +757,13 @@ def generate_one_page_report(df, from_date, to_date, user_name):
             ax1.text(0.5, 0.5, 'No Station Data', ha='center', va='center', fontsize=9, color=GRAY)
             ax1.axis('off')
 
+        # ---------- Departments (teal/green gradient) ----------
         ax2 = fig1.add_axes([0.66, 0.48, 0.30, 0.28])
         if not df.empty and 'DEPARTMENT' in df.columns:
             dept_counts = df['DEPARTMENT'].value_counts()
             y_pos2 = np.arange(len(dept_counts))
+
+            # Modern teal gradient
             colors2 = plt.cm.GnBu(np.linspace(0.40, 0.90, len(dept_counts)))[::-1]
 
             bars2 = ax2.barh(y_pos2, dept_counts.values[::-1], color=colors2, height=0.68,
@@ -840,6 +787,7 @@ def generate_one_page_report(df, from_date, to_date, user_name):
             ax2.text(0.5, 0.5, 'No Department Data', ha='center', va='center', fontsize=9, color=GRAY)
             ax2.axis('off')
 
+        # Key Insights
         fig1.text(0.04, 0.445, "KEY INSIGHTS", fontsize=9, fontweight='bold',
                   color=NAVY, transform=fig1.transFigure)
         fig1.add_artist(plt.Line2D([0.04, 0.22], [0.438, 0.438], color=ACCENT,
@@ -883,6 +831,7 @@ def generate_one_page_report(df, from_date, to_date, user_name):
                       va='top', transform=fig1.transFigure)
             y_pos -= 0.020
 
+        # Error Category Table
         fig1.text(0.04, 0.285, "ERROR MAIN CATEGORY", fontsize=9, fontweight='bold',
                   color=NAVY, transform=fig1.transFigure)
         fig1.add_artist(plt.Line2D([0.04, 0.28], [0.278, 0.278], color=ACCENT,
@@ -996,8 +945,7 @@ def generate_one_page_report(df, from_date, to_date, user_name):
     buffer.seek(0)
     return buffer
 
-
-# ====================== FORECASTING + HELPERS ======================
+# ====================== FORECASTING + NEW HELPERS ======================
 def get_global_month_index(df):
     if df is None or df.empty or 'DATE' not in df.columns:
         return pd.DatetimeIndex([])
@@ -1007,7 +955,6 @@ def get_global_month_index(df):
     start = d['DATE'].min().to_period('M').to_timestamp()
     end = d['DATE'].max().to_period('M').to_timestamp()
     return pd.date_range(start, end, freq='MS')
-
 
 def build_monthly_series(df, how="count", full_index=None):
     if df is None or df.empty or 'DATE' not in df.columns:
@@ -1021,7 +968,6 @@ def build_monthly_series(df, how="count", full_index=None):
         series = series.reindex(full_index, fill_value=0.0)
     return series
 
-
 def trim_incomplete_current_month(series):
     if series.empty:
         return series
@@ -1030,7 +976,6 @@ def trim_incomplete_current_month(series):
     if series.index[-1] == current_month_start:
         return series.iloc[:-1]
     return series
-
 
 def write_styled_sheet(writer, df, sheet_name, header_color="#0277bd"):
     workbook = writer.book
@@ -1058,317 +1003,61 @@ def write_styled_sheet(writer, df, sheet_name, header_color="#0277bd"):
         worksheet.autofilter(0, 0, len(df), len(df.columns) - 1)
     return worksheet
 
-
-def detect_active_regime(series):
-    """Detect structural step-change in reporting volume so old low-coverage rollout months don't depress forecasts or accuracy."""
-    s = series.dropna().astype(float)
-    n = len(s)
-    if n < 6:
-        return s, 0
-    best_split = 0
-    best_score = 0.0
-    # Require at least 4 months in the active regime
-    for split in range(1, n - 3):
-        pre = float(s.iloc[:split].median())
-        post = float(s.iloc[split:].median())
-        if post > 0 and pre < 0.72 * post:
-            # Favour larger relative jump with sufficient recent window
-            rel_jump = (post - pre) / post
-            if rel_jump > best_score:
-                best_score = rel_jump
-                best_split = split
-    if best_split > 0:
-        return s.iloc[best_split:], best_split
-    return s, 0
-
-
-def dampen_outliers(series):
-    """Cap isolated historical IQR spikes while protecting the latest 3 months so genuine recent trends stay intact."""
-    s = series.dropna().astype(float).copy()
-    if len(s) < 7:
-        return s, 0
-    q25, q75 = np.percentile(s.values, [25, 75])
-    iqr = q75 - q25
-    if iqr <= 0:
-        return s, 0
-    cap = q75 + 1.5 * iqr
-    mask = (s > cap) & (s.index < s.index[-3])
-    count = int(mask.sum())
-    if count > 0:
-        s.loc[mask] = round(cap, 1)
-    return s, count
-
-
-def _fit_candidate_model(series, periods, model_name):
-    """Fit a single named model and return (forecast_series, fitted_series, resid_std)."""
-    s = series.dropna().astype(float)
-    n = len(s)
-    future_idx = pd.date_range(s.index[-1] + pd.DateOffset(months=1), periods=periods, freq='MS')
-
-    if n < 2:
-        val = float(s.iloc[-1]) if n else 0.0
-        fc = pd.Series(np.repeat(val, periods), index=future_idx)
-        fitted = pd.Series(np.repeat(val, n), index=s.index)
-        return fc.clip(lower=0).round(), fitted, 0.0
-
-    if model_name == "Calendar-Adjusted Momentum":
-        days_hist = s.index.days_in_month.astype(float)
-        daily = s.values / days_hist
-        k = min(3, n)
-        weights = np.array([2 ** j for j in range(k)], dtype=float)
-        weights /= weights.sum()
-        base_rate = float(np.dot(daily[-k:], weights))
-        if n >= 3:
-            drift = (daily[-1] - daily[-3]) / 2.0
-        else:
-            drift = daily[-1] - daily[-2]
-        fitted_vals = []
-        for i in range(n):
-            win = daily[max(0, i - k + 1):i + 1]
-            w = np.array([2 ** j for j in range(len(win))], dtype=float)
-            w /= w.sum()
-            fitted_vals.append(float(np.dot(win, w)) * days_hist[i])
-        fitted = pd.Series(fitted_vals, index=s.index)
-        days_fut = future_idx.days_in_month.astype(float)
-        preds = []
-        rate = base_rate
-        for h in range(1, periods + 1):
-            rate = max(0.0, rate + drift * (0.50 ** h))
-            preds.append(rate * days_fut[h - 1])
-        resid = float(np.std(s.values - fitted.values, ddof=0))
-        return pd.Series(np.clip(np.round(preds), 0, None), index=future_idx), fitted, resid
-
-    if model_name == "Log-Linear Growth Trend":
-        y_log = np.log1p(np.clip(s.values, 0, None))
-        x = np.arange(n, dtype=float)
-        sl, ic = np.polyfit(x, y_log, 1)
-        # Dampen slope slightly so multi-month exponential growth stays realistic
-        fitted = pd.Series(np.clip(np.expm1(sl * x + ic), 0, None), index=s.index)
-        preds = []
-        last_log = sl * (n - 1) + ic
-        for h in range(1, periods + 1):
-            last_log += sl * (0.85 ** (h - 1))
-            preds.append(np.expm1(last_log))
-        resid = float(np.std(s.values - fitted.values, ddof=0))
-        return pd.Series(np.clip(np.round(preds), 0, None), index=future_idx), fitted, resid
-
-    if model_name == "Local Linear Trend":
-        tail = s.iloc[-min(6, n):]
-        xt = np.arange(len(tail), dtype=float)
-        sl, ic = np.polyfit(xt, tail.values, 1)
-        x_all = np.arange(n, dtype=float) - (n - len(tail))
-        fitted = pd.Series(np.clip(sl * x_all + ic, 0, None), index=s.index)
-        fx = np.arange(len(tail), len(tail) + periods, dtype=float)
-        vals = np.clip(np.round(sl * fx + ic), 0, None)
-        resid = float(np.std(tail.values - (sl * xt + ic), ddof=0))
-        return pd.Series(vals, index=future_idx), fitted, resid
-
-    if model_name == "Adaptive Level + Drift":
-        alpha = 0.72
-        fitted_vals = [float(s.iloc[0])]
-        for i in range(1, n):
-            fitted_vals.append(alpha * float(s.iloc[i]) + (1.0 - alpha) * fitted_vals[-1])
-        fitted = pd.Series(fitted_vals, index=s.index)
-        drift = (float(s.iloc[-1]) - float(s.iloc[-min(3, n)])) / max(min(3, n) - 1, 1)
-        preds = []
-        lvl = fitted_vals[-1]
-        for h in range(1, periods + 1):
-            lvl = max(0.0, lvl + drift * (0.55 ** h))
-            preds.append(lvl)
-        resid = float(np.std(s.values - fitted.values, ddof=0))
-        return pd.Series(np.clip(np.round(preds), 0, None), index=future_idx), fitted, resid
-
-    if model_name == "Holt Linear Trend" and STATSMODELS_AVAILABLE and n >= 5:
-        model = ExponentialSmoothing(
-            s, trend="add", damped_trend=False, initialization_method="estimated"
-        ).fit(optimized=True)
-        vals = np.clip(np.round(np.asarray(model.forecast(periods), dtype=float)), 0, None)
-        fitted = pd.Series(np.clip(np.asarray(model.fittedvalues, dtype=float), 0, None), index=s.index)
-        resid = float(np.std(s.values - fitted.values, ddof=0))
-        return pd.Series(vals, index=future_idx), fitted, resid
-
-    if model_name == "Damped Holt Smoothing" and STATSMODELS_AVAILABLE and n >= 5:
-        model = ExponentialSmoothing(
-            s, trend="add", damped_trend=True, initialization_method="estimated"
-        ).fit(optimized=True)
-        vals = np.clip(np.round(np.asarray(model.forecast(periods), dtype=float)), 0, None)
-        fitted = pd.Series(np.clip(np.asarray(model.fittedvalues, dtype=float), 0, None), index=s.index)
-        resid = float(np.std(s.values - fitted.values, ddof=0))
-        return pd.Series(vals, index=future_idx), fitted, resid
-
-    if model_name == "Holt-Winters Seasonal" and STATSMODELS_AVAILABLE and n >= 24:
-        model = ExponentialSmoothing(
-            s, trend="add", seasonal="add", seasonal_periods=12, damped_trend=True, initialization_method="estimated"
-        ).fit(optimized=True)
-        vals = np.clip(np.round(np.asarray(model.forecast(periods), dtype=float)), 0, None)
-        fitted = pd.Series(np.clip(np.asarray(model.fittedvalues, dtype=float), 0, None), index=s.index)
-        resid = float(np.std(s.values - fitted.values, ddof=0))
-        return pd.Series(vals, index=future_idx), fitted, resid
-
-    return _fit_candidate_model(s, periods, "Calendar-Adjusted Momentum")
-
-
-def evaluate_and_forecast(series, periods=3, model_choice="Auto (Top-2 Ensemble)", dampen=False, trim_rollout=True, dept_df=None, full_index=None):
-    """Walk-forward validation on the active operating regime, including bottom-up department aggregation."""
-    s_raw = series.dropna().astype(float)
-    if s_raw.empty:
-        return {"fc": pd.Series(dtype=float), "fitted": pd.Series(dtype=float), "method": "No data",
-                "resid": 0.0, "mae": None, "smape": None, "confidence": "Low",
-                "comparison_df": pd.DataFrame(), "backtest_detail_df": pd.DataFrame(),
-                "dampened_count": 0, "trimmed_rollout": 0}
-
-    s, trimmed_rollout = detect_active_regime(s_raw) if trim_rollout else (s_raw, 0)
-    s, dampened_count = dampen_outliers(s) if dampen else (s, 0)
-    n = len(s)
-
-    candidates = ["Calendar-Adjusted Momentum", "Log-Linear Growth Trend", "Local Linear Trend", "Adaptive Level + Drift"]
-    if STATSMODELS_AVAILABLE and n >= 5:
-        candidates += ["Holt Linear Trend", "Damped Holt Smoothing"]
-    if STATSMODELS_AVAILABLE and n >= 24:
-        candidates.append("Holt-Winters Seasonal")
-
-    comp_rows = []
-    step_preds = {name: [] for name in candidates}
-    actuals = []
-    eval_dates = []
-
-    if n >= 4:
-        eval_steps = min(3, n - 2)
-        weights_eval = np.array([1.0, 1.5, 2.5][-eval_steps:], dtype=float)
-        weights_eval /= weights_eval.sum()
-
-        for step in range(eval_steps, 0, -1):
-            train = s.iloc[:-step]
-            actuals.append(float(s.iloc[-step]))
-            eval_dates.append(s.index[-step])
-            for name in candidates:
-                try:
-                    pred_s, _, _ = _fit_candidate_model(train, 1, name)
-                    step_preds[name].append(float(pred_s.iloc[0]))
-                except Exception:
-                    step_preds[name].append(float(train.iloc[-1]))
-
-        y_true = np.array(actuals)
-        for name in candidates:
-            y_pred = np.array(step_preds[name])
-            abs_err = np.abs(y_true - y_pred)
-            mae = float(np.sum(abs_err * weights_eval))
-            smape_vec = 200.0 * abs_err / (np.abs(y_true) + np.abs(y_pred) + 1e-9)
-            smape = float(np.sum(smape_vec * weights_eval))
-            acc = max(0.0, 100.0 - smape)
-            comp_rows.append({
-                "Model": name,
-                "MAE (Cases/Mo)": round(mae, 1),
-                "sMAPE (%)": round(smape, 1),
-                "Accuracy (%)": round(acc, 1),
-            })
-
-    # Optional Department-Summed Bottom-Up Forecast
-    dept_fc = dept_fitted = None
-    if dept_df is not None and not dept_df.empty and 'DEPARTMENT' in dept_df.columns and dept_df['DEPARTMENT'].nunique() >= 2:
-        future_idx = pd.date_range(s.index[-1] + pd.DateOffset(months=1), periods=periods, freq='MS')
-        fc_sum = pd.Series(0.0, index=future_idx)
-        fit_sum = pd.Series(0.0, index=s.index)
-        for dept_val, grp in dept_df.groupby('DEPARTMENT'):
-            ds = build_monthly_series(grp, full_index=full_index)
-            ds = trim_incomplete_current_month(ds)
-            ds = ds.reindex(s.index, fill_value=0.0)
-            dfc, dfit, _ = _fit_candidate_model(ds, periods, "Calendar-Adjusted Momentum")
-            fc_sum = fc_sum.add(dfc, fill_value=0.0)
-            fit_sum = fit_sum.add(dfit, fill_value=0.0)
-        dept_fc, dept_fitted = fc_sum.round(), fit_sum
-
-    comp_df = pd.DataFrame(comp_rows).sort_values(["sMAPE (%)", "MAE (Cases/Mo)"]).reset_index(drop=True) if comp_rows else pd.DataFrame()
-
-    if len(comp_df) >= 2 and actuals:
-        m1, m2 = str(comp_df.iloc[0]["Model"]), str(comp_df.iloc[1]["Model"])
-        y_true = np.array(actuals)
-        y_ens = 0.60 * np.array(step_preds[m1]) + 0.40 * np.array(step_preds[m2])
-        abs_err = np.abs(y_true - y_ens)
-        ens_mae = float(np.sum(abs_err * weights_eval))
-        ens_smape = float(np.sum((200.0 * abs_err / (np.abs(y_true) + np.abs(y_ens) + 1e-9)) * weights_eval))
-        ens_row = pd.DataFrame([{
-            "Model": f"Top-2 Ensemble ({m1} + {m2})",
-            "MAE (Cases/Mo)": round(ens_mae, 1),
-            "sMAPE (%)": round(ens_smape, 1),
-            "Accuracy (%)": round(max(0.0, 100.0 - ens_smape), 1),
-        }])
-        comp_df = pd.concat([ens_row, comp_df], ignore_index=True).sort_values(["sMAPE (%)", "MAE (Cases/Mo)"]).reset_index(drop=True)
-
-    chosen_preds_hist = None
-    if model_choice == "Department-Summed Bottom-Up" and dept_fc is not None:
-        chosen = "Department-Summed Bottom-Up"
-        fc, fitted = dept_fc, dept_fitted
-        resid = float(np.std(s.values - fitted.values, ddof=0))
-    elif model_choice == "Auto (Top-2 Ensemble)" and len(comp_rows) >= 2:
-        indiv_sorted = sorted(comp_rows, key=lambda r: (r["sMAPE (%)"], r["MAE (Cases/Mo)"]))
-        m1, m2 = indiv_sorted[0]["Model"], indiv_sorted[1]["Model"]
-        fc1, fit1, _ = _fit_candidate_model(s, periods, m1)
-        fc2, fit2, _ = _fit_candidate_model(s, periods, m2)
-        fc = (0.60 * fc1 + 0.40 * fc2).round()
-        fitted = 0.60 * fit1 + 0.40 * fit2
-        resid = float(np.std(s.values - fitted.values, ddof=0))
-        chosen = f"Top-2 Ensemble ({m1} + {m2})"
-        if actuals:
-            chosen_preds_hist = (0.60 * np.array(step_preds[m1]) + 0.40 * np.array(step_preds[m2])).round()
-    elif model_choice not in ("Auto (Top-2 Ensemble)", "Auto (Best Single Model)", "Department-Summed Bottom-Up") and model_choice in candidates:
-        chosen = model_choice
-        fc, fitted, resid = _fit_candidate_model(s, periods, chosen)
-        if actuals and chosen in step_preds:
-            chosen_preds_hist = np.array(step_preds[chosen]).round()
-    elif not comp_df.empty:
-        indiv_sorted = sorted(comp_rows, key=lambda r: (r["sMAPE (%)"], r["MAE (Cases/Mo)"]))
-        chosen = indiv_sorted[0]["Model"]
-        fc, fitted, resid = _fit_candidate_model(s, periods, chosen)
-        if actuals and chosen in step_preds:
-            chosen_preds_hist = np.array(step_preds[chosen]).round()
-    else:
-        chosen = "Calendar-Adjusted Momentum"
-        fc, fitted, resid = _fit_candidate_model(s, periods, chosen)
-
-    mae = smape = None
-    if not comp_df.empty and chosen in comp_df["Model"].values:
-        row = comp_df[comp_df["Model"] == chosen].iloc[0]
-        mae, smape = float(row["MAE (Cases/Mo)"]), float(row["sMAPE (%)"])
-
-    backtest_detail_df = pd.DataFrame()
-    if actuals and chosen_preds_hist is not None:
-        backtest_detail_df = pd.DataFrame({
-            "Back-Test Month": [dt.strftime("%B %Y") for dt in eval_dates],
-            "Actual Cases": [int(v) for v in actuals],
-            "Predicted Cases": [int(v) for v in chosen_preds_hist],
-            "Variance": [int(p - a) for a, p in zip(actuals, chosen_preds_hist)],
-        })
-
-    if n >= 5 and smape is not None and smape <= 15:
-        confidence = "High"
-    elif n >= 4 and (smape is None or smape <= 28):
-        confidence = "Medium"
-    else:
-        confidence = "Low"
-
-    return {
-        "fc": fc,
-        "fitted": fitted,
-        "method": chosen,
-        "resid": resid,
-        "mae": mae,
-        "smape": smape,
-        "confidence": confidence,
-        "comparison_df": comp_df,
-        "backtest_detail_df": backtest_detail_df,
-        "dampened_count": dampened_count,
-        "trimmed_rollout": trimmed_rollout,
-    }
-
+def _linear_forecast(series, periods):
+    y = series.values.astype(float)
+    x = np.arange(len(y), dtype=float)
+    slope, intercept = np.polyfit(x, y, 1)
+    fitted = slope * x + intercept
+    future_x = np.arange(len(y), len(y) + periods, dtype=float)
+    vals = slope * future_x + intercept
+    resid = float(np.std(y - fitted, ddof=0))
+    return vals, "Linear trend regression", resid
 
 def forecast_series(series, periods=3):
-    """Backward-compatible wrapper used by Assistant."""
-    res = evaluate_and_forecast(series, periods=periods, model_choice="Auto (Top-2 Ensemble)", dampen=False, trim_rollout=True)
-    return res["fc"], res["method"], res["resid"]
+    series = series.dropna().astype(float)
+    n = len(series)
+    if n == 0:
+        return pd.Series(dtype=float), "No data", 0.0
+    future_idx = pd.date_range(series.index[-1] + pd.DateOffset(months=1), periods=periods, freq='MS')
+    if n < 4:
+        vals = np.repeat(float(series.iloc[-1]), periods)
+        method = "Naive (last observed month)"
+        resid = float(series.std(ddof=0)) if n > 1 else 0.0
+    elif STATSMODELS_AVAILABLE and n >= 24:
+        try:
+            model = ExponentialSmoothing(series, trend="add", seasonal="add", seasonal_periods=12, damped_trend=True, initialization_method="estimated").fit(optimized=True)
+            vals = np.asarray(model.forecast(periods), dtype=float)
+            resid = float(np.std(series.values - np.asarray(model.fittedvalues, dtype=float), ddof=0))
+            method = "Holt-Winters (damped trend + seasonality)"
+        except Exception:
+            vals, method, resid = _linear_forecast(series, periods)
+    elif STATSMODELS_AVAILABLE and n >= 6:
+        try:
+            model = ExponentialSmoothing(series, trend="add", damped_trend=True, initialization_method="estimated").fit(optimized=True)
+            vals = np.asarray(model.forecast(periods), dtype=float)
+            resid = float(np.std(series.values - np.asarray(model.fittedvalues, dtype=float), ddof=0))
+            method = "Holt exponential smoothing"
+        except Exception:
+            vals, method, resid = _linear_forecast(series, periods)
+    else:
+        vals, method, resid = _linear_forecast(series, periods)
+    vals = np.clip(np.round(vals), 0, None)
+    return pd.Series(vals, index=future_idx), method, resid
 
+def backtest_mape(series, horizon=3):
+    series = series.dropna().astype(float)
+    if len(series) < horizon + 4:
+        return None
+    train, test = series.iloc[:-horizon], series.iloc[-horizon:]
+    pred, _, _ = forecast_series(train, horizon)
+    if pred.empty:
+        return None
+    mask = test.values > 0
+    if not mask.any():
+        return None
+    return float(np.mean(np.abs((test.values[mask] - pred.values[:len(test)][mask]) / test.values[mask])) * 100)
 
-def forecast_by_group(df, group_col, how, horizon, top_n=10, full_index=None, dampen=False, trim_rollout=True):
+def forecast_by_group(df, group_col, how, horizon, top_n=10, full_index=None):
     if df.empty or group_col not in df.columns:
         return pd.DataFrame()
     ranking = df.groupby(group_col).size()
@@ -1378,102 +1067,21 @@ def forecast_by_group(df, group_col, how, horizon, top_n=10, full_index=None, da
         s = trim_incomplete_current_month(s)
         if s.empty:
             continue
-        res = evaluate_and_forecast(s, periods=horizon, dampen=dampen, trim_rollout=trim_rollout)
-        fc = res["fc"]
-        last_val = float(s.iloc[-1])
-        avg_fc = float(fc.mean()) if not fc.empty else 0.0
-        pct_vs_last = ((avg_fc - last_val) / last_val * 100.0) if last_val > 0 else (100.0 if avg_fc > 0 else 0.0)
-        signal = "🔴 Rising" if pct_vs_last > 8 else ("🟢 Falling" if pct_vs_last < -8 else "⚪ Stable")
-        row = {
-            group_col: g,
-            "Last Month": int(last_val),
-            "Trend": signal,
-            "vs Last Mo %": round(pct_vs_last, 1),
-        }
+        fc, method, _ = forecast_series(s, horizon)
+        row = {group_col: g, "Last month (actual)": int(s.iloc[-1])}
         for dt, v in fc.items():
             row[dt.strftime('%b %Y')] = int(v)
-        row["Forecast Total"] = int(fc.sum()) if not fc.empty else 0
-        row["Model"] = res["method"]
+        row["Forecast total"] = int(fc.sum()) if not fc.empty else 0
+        row["Model"] = method
         rows.append(row)
     return pd.DataFrame(rows)
 
-
 def define_error_severity():
     return {
-        "SIGNAL FLYING BACK TO DANGER": 5,
-        "SIGNAL FAILURE": 4,
-        "EMERGENCY ROUTE CANCELLATION": 4,
-        "EMERGENCY SUB ROUTE CANCELLATION": 4,
-        "POINT LOOSE PACKING": 4,
-        "POINT FAILURE": 4,
-        "LC GATE FAILURE": 4,
-        "TRACK CIRCUIT FAILURE": 3,
-        "AXLE COUNTER FAILURE": 3,
-        "EARTH LEAKAGE APPEARED": 3,
-        "POWER SUPPLY FAILURE": 3,
-        "COMMUNICATION FAILURE": 2,
-        "OTHER": 1,
+        "SIGNAL FAILURE": 4, "POINT FAILURE": 4, "TRACK CIRCUIT FAILURE": 3,
+        "AXLE COUNTER FAILURE": 3, "LC GATE FAILURE": 4, "POWER SUPPLY FAILURE": 3,
+        "COMMUNICATION FAILURE": 2, "OTHER": 1,
     }
-
-
-def detect_chronic_gears(df, lookback_days=90, min_repeats=3):
-    """Identify specific numbered gears/assets (PT-104, TC-22T, SIG S-12, LC-47) from DL FAULT MESSAGE."""
-    if df.empty or 'DL FAULT MESSAGE' not in df.columns or 'STATION' not in df.columns:
-        return pd.DataFrame()
-    d = df.dropna(subset=['DL FAULT MESSAGE', 'STATION']).copy()
-    if 'DATE' in d.columns and d['DATE'].notna().any():
-        anchor = d['DATE'].max()
-        cutoff = anchor - pd.Timedelta(days=lookback_days)
-        d = d[d['DATE'] >= cutoff]
-    if d.empty:
-        return pd.DataFrame()
-
-    gear_rx = re.compile(
-        r"\b((?:PT|PNT|POINT|TC|T/C|TRK|TRACK\s*CKT|SIG|SIGNAL|LC|GATE|AC|AXLE|RT|ROUTE|BLK|BLOCK|RLY|RELAY)"
-        r"[\s\-/#]*(?:[A-Z]{1,2}[\s\-/]*)?\d+[A-Z0-9/\-]*)\b",
-        re.I
-    )
-
-    def extract_gear(msg):
-        s = str(msg).strip()
-        m = gear_rx.search(s)
-        if m:
-            return re.sub(r"\s+", " ", m.group(1).upper()).strip()
-        return None
-
-    d['GEAR_ASSET'] = d['DL FAULT MESSAGE'].apply(extract_gear)
-    d = d.dropna(subset=['GEAR_ASSET'])
-    if d.empty:
-        return pd.DataFrame()
-
-    rows = []
-    for (stn, gear), grp in d.groupby(['STATION', 'GEAR_ASSET']):
-        cnt = len(grp)
-        if cnt < min_repeats:
-            continue
-        dates = grp['DATE'].dropna().sort_values() if 'DATE' in grp.columns else pd.Series(dtype='datetime64[ns]')
-        if len(dates) >= 2:
-            span_days = (dates.iloc[-1] - dates.iloc[0]).days
-            avg_gap = round(span_days / (len(dates) - 1), 1)
-            last_seen = dates.iloc[-1].strftime('%d %b %Y')
-        else:
-            avg_gap = 0.0
-            last_seen = dates.iloc[-1].strftime('%d %b %Y') if len(dates) == 1 else "-"
-        top_err = grp['ERROR MAIN CATEGORY'].value_counts().index[0] if 'ERROR MAIN CATEGORY' in grp.columns and grp['ERROR MAIN CATEGORY'].notna().any() else "-"
-        top_dept = grp['DEPARTMENT'].value_counts().index[0] if 'DEPARTMENT' in grp.columns and grp['DEPARTMENT'].notna().any() else "-"
-        rows.append({
-            "STATION": stn,
-            "Gear / Asset": gear,
-            "Repeat Count": cnt,
-            "Avg Gap (Days)": avg_gap,
-            "Last Seen": last_seen,
-            "Primary Error": top_err,
-            "Department": top_dept,
-        })
-    if not rows:
-        return pd.DataFrame()
-    return pd.DataFrame(rows).sort_values(["Repeat Count", "Avg Gap (Days)"], ascending=[False, True]).reset_index(drop=True)
-
 
 def calculate_station_risk_scores(df, lookback_days=90, severity_map=None):
     if df.empty or 'STATION' not in df.columns or 'DATE' not in df.columns:
@@ -1501,12 +1109,10 @@ def calculate_station_risk_scores(df, lookback_days=90, severity_map=None):
     else:
         sev = pd.Series(1.0, index=vol.index, name='avg_severity')
     risk_df = pd.concat([vol, trend, sev], axis=1).fillna(0)
-
     def norm(s):
         if s.max() == s.min():
             return pd.Series(50.0, index=s.index)
         return 100 * (s - s.min()) / (s.max() - s.min())
-
     risk_df['vol_score'] = norm(risk_df['cases_recent'])
     risk_df['trend_score'] = norm(risk_df['trend_slope'].clip(lower=0))
     risk_df['sev_score'] = norm(risk_df['avg_severity'])
@@ -1515,6 +1121,16 @@ def calculate_station_risk_scores(df, lookback_days=90, severity_map=None):
     risk_df['Risk Band'] = pd.cut(risk_df['Risk Score'], bins=[-1, 40, 65, 85, 101], labels=['Low', 'Medium', 'High', 'Critical'])
     return risk_df[['STATION', 'cases_recent', 'trend_slope', 'avg_severity', 'Risk Score', 'Risk Band']]
 
+def what_if_scenario(hist_series, top_stations_df, reduction_pct, horizon=3):
+    if hist_series.empty:
+        return None, None, None
+    fc_orig, method, resid = forecast_series(hist_series, horizon)
+    if top_stations_df.empty or 'share' not in top_stations_df.columns:
+        return fc_orig, fc_orig, method
+    total_share = top_stations_df['share'].sum()
+    reduction_factor = 1.0 - (total_share * (reduction_pct / 100.0))
+    fc_scenario = (fc_orig * reduction_factor).clip(lower=0).round()
+    return fc_orig, fc_scenario, method
 
 def build_seasonality_data(df, group_col=None):
     if df.empty or 'DATE' not in df.columns:
@@ -1533,7 +1149,6 @@ def build_seasonality_data(df, group_col=None):
     pivot.index = pivot.index.droplevel(0)
     return pivot
 
-
 def apply_global_search(df, search_text):
     if not search_text or search_text.strip() == "":
         return df
@@ -1544,11 +1159,10 @@ def apply_global_search(df, search_text):
             mask = mask | df[col].astype(str).str.lower().str.contains(search, na=False)
     return df[mask]
 
-
 def generate_summary_image(df, from_date, to_date, user_name):
-    """Clean Professional Snapshot"""
-    fig = plt.figure(figsize=(17, 13), facecolor='#E3F2FD')
-
+    """Clean Professional Snapshot - Fixed overlapping & wrong labels"""
+    fig = plt.figure(figsize=(17, 13), facecolor='#FFFFFF')
+    
     NAVY     = '#01579B'
     PRIMARY  = '#0277BD'
     ACCENT   = '#0288D1'
@@ -1557,14 +1171,15 @@ def generate_summary_image(df, from_date, to_date, user_name):
     GRAY     = '#455A64'
     DARK     = '#0D1B2A'
 
+    # ========== HEADER ==========
     header = plt.Rectangle((0, 0.94), 1, 0.06, transform=fig.transFigure, facecolor=NAVY, clip_on=False)
     fig.add_artist(header)
-
+    
     fig.text(0.03, 0.97, "DRISHTI", fontsize=18, fontweight='bold', color='white',
              ha='left', va='center', transform=fig.transFigure)
     fig.text(0.03, 0.952, "Safety Branch  •  Solapur Division", fontsize=9,
              color='#BBDEFB', ha='left', va='center', transform=fig.transFigure)
-
+    
     fig.text(0.97, 0.97, "Central Railway", fontsize=13, fontweight='bold', color='white',
              ha='right', va='center', transform=fig.transFigure)
     fig.text(0.97, 0.952, "Summary Snapshot", fontsize=9, color='#BBDEFB',
@@ -1577,6 +1192,7 @@ def generate_summary_image(df, from_date, to_date, user_name):
     fig.text(0.97, 0.915, f"Generated by: {user_name}", fontsize=10, color=GRAY,
              ha='right', transform=fig.transFigure)
 
+    # ========== KPI CARDS ==========
     total = len(df)
     top_stn, top_cases, unique = "N/A", 0, 0
     if not df.empty and 'STATION' in df.columns:
@@ -1601,12 +1217,13 @@ def generate_summary_image(df, from_date, to_date, user_name):
         strip = plt.Rectangle((x, 0.84), 0.009, 0.06, transform=fig.transFigure,
                               facecolor=color, zorder=3)
         fig.add_artist(strip)
-
+        
         fig.text(x + 0.115, 0.872, val, fontsize=15, fontweight='bold', color=color,
                  ha='center', va='center', transform=fig.transFigure)
         fig.text(x + 0.115, 0.852, label, fontsize=9, color=GRAY,
                  ha='center', va='center', transform=fig.transFigure)
 
+    # ========== STYLE HELPER ==========
     def style_ax(ax, title):
         ax.set_title(title, fontsize=12, fontweight='bold', color=NAVY, loc='left', pad=10)
         ax.spines['top'].set_visible(False)
@@ -1614,7 +1231,7 @@ def generate_summary_image(df, from_date, to_date, user_name):
         ax.spines['left'].set_color('#90A4AE')
         ax.spines['bottom'].set_color('#90A4AE')
         ax.tick_params(colors=GRAY, labelsize=9)
-        ax.set_facecolor('#F5FBFF')
+        ax.set_facecolor('#FFFFFF')
         ax.xaxis.grid(True, linestyle='--', alpha=0.35, color='#B0BEC5')
         ax.set_axisbelow(True)
 
@@ -1622,6 +1239,7 @@ def generate_summary_image(df, from_date, to_date, user_name):
         text = str(text)
         return text[:max_len] + ".." if len(text) > max_len else text
 
+    # ========== 1. Top Stations ==========
     ax1 = fig.add_axes([0.07, 0.47, 0.39, 0.32])
     if not df.empty and 'STATION' in df.columns:
         top8 = df['STATION'].value_counts().head(8)
@@ -1629,13 +1247,13 @@ def generate_summary_image(df, from_date, to_date, user_name):
         y_pos = np.arange(len(top8))
         values = top8.values[::-1]
         labels = top8.index[::-1]
-
+        
         bars = ax1.barh(y_pos, values, color=colors, height=0.62)
         ax1.set_yticks(y_pos)
         ax1.set_yticklabels(labels, fontsize=9)
         ax1.set_xlabel("Cases", fontsize=9, color=GRAY)
         style_ax(ax1, "Top 8 Stations")
-
+        
         max_val = max(values) if len(values) > 0 else 1
         for bar, val in zip(bars, values):
             ax1.text(val + max_val * 0.018, bar.get_y() + bar.get_height()/2,
@@ -1643,6 +1261,7 @@ def generate_summary_image(df, from_date, to_date, user_name):
     else:
         ax1.axis('off')
 
+    # ========== 2. Top Errors ==========
     ax2 = fig.add_axes([0.54, 0.47, 0.41, 0.32])
     if not df.empty and 'ERROR MAIN CATEGORY' in df.columns:
         top_err = df['ERROR MAIN CATEGORY'].value_counts().head(8)
@@ -1650,13 +1269,13 @@ def generate_summary_image(df, from_date, to_date, user_name):
         y_pos = np.arange(len(top_err))
         values = top_err.values[::-1]
         labels = [short_label(x, 22) for x in top_err.index[::-1]]
-
+        
         bars2 = ax2.barh(y_pos, values, color=colors2, height=0.62)
         ax2.set_yticks(y_pos)
         ax2.set_yticklabels(labels, fontsize=8.5)
         ax2.set_xlabel("Cases", fontsize=9, color=GRAY)
         style_ax(ax2, "Top Error Categories")
-
+        
         max_val = max(values) if len(values) > 0 else 1
         for bar, val in zip(bars2, values):
             ax2.text(val + max_val * 0.018, bar.get_y() + bar.get_height()/2,
@@ -1664,6 +1283,7 @@ def generate_summary_image(df, from_date, to_date, user_name):
     else:
         ax2.axis('off')
 
+    # ========== 3. Department ==========
     ax3 = fig.add_axes([0.07, 0.08, 0.39, 0.32])
     if not df.empty and 'DEPARTMENT' in df.columns:
         dept = df['DEPARTMENT'].value_counts().head(7)
@@ -1671,13 +1291,13 @@ def generate_summary_image(df, from_date, to_date, user_name):
         y_pos = np.arange(len(dept))
         values = dept.values[::-1]
         labels = [short_label(x, 18) for x in dept.index[::-1]]
-
+        
         bars3 = ax3.barh(y_pos, values, color=colors3, height=0.62)
         ax3.set_yticks(y_pos)
         ax3.set_yticklabels(labels, fontsize=9)
         ax3.set_xlabel("Cases", fontsize=9, color=GRAY)
         style_ax(ax3, "Department-wise Cases")
-
+        
         max_val = max(values) if len(values) > 0 else 1
         for bar, val in zip(bars3, values):
             ax3.text(val + max_val * 0.018, bar.get_y() + bar.get_height()/2,
@@ -1685,6 +1305,7 @@ def generate_summary_image(df, from_date, to_date, user_name):
     else:
         ax3.axis('off')
 
+    # ========== 4. Jurisdiction ==========
     ax4 = fig.add_axes([0.54, 0.08, 0.41, 0.32])
     if not df.empty and 'JURISDICTION' in df.columns:
         jur = df['JURISDICTION'].value_counts().head(8)
@@ -1692,13 +1313,13 @@ def generate_summary_image(df, from_date, to_date, user_name):
         y_pos = np.arange(len(jur))
         values = jur.values[::-1]
         labels = [short_label(x, 20) for x in jur.index[::-1]]
-
+        
         bars4 = ax4.barh(y_pos, values, color=colors4, height=0.62)
         ax4.set_yticks(y_pos)
         ax4.set_yticklabels(labels, fontsize=8.5)
         ax4.set_xlabel("Cases", fontsize=9, color=GRAY)
         style_ax(ax4, "Jurisdiction-wise Cases")
-
+        
         max_val = max(values) if len(values) > 0 else 1
         for bar, val in zip(bars4, values):
             ax4.text(val + max_val * 0.018, bar.get_y() + bar.get_height()/2,
@@ -1706,6 +1327,7 @@ def generate_summary_image(df, from_date, to_date, user_name):
     else:
         ax4.axis('off')
 
+    # ========== FOOTER ==========
     footer = plt.Rectangle((0, 0), 1, 0.035, transform=fig.transFigure, facecolor=NAVY, clip_on=False)
     fig.add_artist(footer)
     fig.text(0.03, 0.015, "CONFIDENTIAL – For Official Use Only  |  Safety Branch, Solapur Division",
@@ -1719,9 +1341,13 @@ def generate_summary_image(df, from_date, to_date, user_name):
     buf.seek(0)
     return buf
 
-
 def generate_executive_summary_pptx(df, from_date, to_date, user_name):
-    """8-page Professional Executive Summary PPTX"""
+    """
+    8-page Professional Executive Summary PPTX
+    1 Cover | 2 Executive Summary | 3 Top Stations | 4 Top Errors
+    5 Department-wise | 6 Dept Contribution % | 7 Error x Dept Matrix
+    8 Per-Department Top Errors
+    """
     from pptx import Presentation
     from pptx.util import Inches, Pt
     from pptx.dml.color import RGBColor
@@ -1740,7 +1366,7 @@ def generate_executive_summary_pptx(df, from_date, to_date, user_name):
     PRIMARY    = RGBColor(0x01, 0x57, 0x9B)
     ACCENT     = RGBColor(0x02, 0x88, 0xD1)
     WHITE      = RGBColor(0xFF, 0xFF, 0xFF)
-    OFF_WHITE  = RGBColor(0xF5, 0xF9, 0xFC)
+    OFF_WHITE  = RGBColor(0xFF, 0xFF, 0xFF)
     DARK       = RGBColor(0x0D, 0x1B, 0x2A)
     GRAY       = RGBColor(0x54, 0x6E, 0x7A)
     GOLD       = RGBColor(0xFF, 0xC1, 0x07)
@@ -1784,6 +1410,7 @@ def generate_executive_summary_pptx(df, from_date, to_date, user_name):
         add_text_box(slide, Inches(9.5), Inches(7.18), Inches(3.5), Inches(0.25),
                      f"CONFIDENTIAL  •  Page {page_num} of {total_pages}", 10, False, RGBColor(0x90, 0xCA, 0xF9), PP_ALIGN.RIGHT)
 
+    # ---------- Data ----------
     total_cases = len(df)
     top_stn, top_stn_cases, unique_stn = "N/A", 0, 0
     if not df.empty and 'STATION' in df.columns:
@@ -1855,9 +1482,10 @@ def generate_executive_summary_pptx(df, from_date, to_date, user_name):
             add_text_box(s2, Inches(11.8), Inches(y), Inches(0.9), Inches(0.28), f"{pct:.1f}%", 11, False, GRAY, PP_ALIGN.RIGHT)
             y += 0.33
 
+    # ---------- chart helpers ----------
     def create_multicolor_vbar(categories, values, palette="mixed"):
-        fig, ax = plt.subplots(figsize=(11, 4.55), facecolor='#F5F9FC')
-        ax.set_facecolor('#F5F9FC')
+        fig, ax = plt.subplots(figsize=(11, 4.55), facecolor='#FFFFFF')
+        ax.set_facecolor('#FFFFFF')
         x = np.arange(len(categories))
         if palette == "stations":
             colors = ['#01579B', '#0277BD', '#0288D1', '#039BE5', '#00ACC1',
@@ -1892,8 +1520,8 @@ def generate_executive_summary_pptx(df, from_date, to_date, user_name):
         return buf
 
     def create_hbar_pct(labels, values):
-        fig, ax = plt.subplots(figsize=(11, 4.6), facecolor='#F5F9FC')
-        ax.set_facecolor('#F5F9FC')
+        fig, ax = plt.subplots(figsize=(11, 4.6), facecolor='#FFFFFF')
+        ax.set_facecolor('#FFFFFF')
         y = np.arange(len(labels))
         colors = plt.cm.Blues(np.linspace(0.45, 0.90, len(labels)))[::-1]
         bars = ax.barh(y, values, color=colors, height=0.62, edgecolor='white')
@@ -1919,7 +1547,7 @@ def generate_executive_summary_pptx(df, from_date, to_date, user_name):
         return buf
 
     def create_heatmap(pivot_df):
-        fig, ax = plt.subplots(figsize=(11.5, 4.7), facecolor='#F5F9FC')
+        fig, ax = plt.subplots(figsize=(11.5, 4.7), facecolor='#FFFFFF')
         data = pivot_df.values.astype(float)
         im = ax.imshow(data, cmap='YlOrRd', aspect='auto')
         ax.set_xticks(np.arange(pivot_df.shape[1]))
@@ -2077,7 +1705,6 @@ if "logged_in" not in st.session_state:
 if "map_selected_station" not in st.session_state:
     st.session_state.map_selected_station = None
 
-
 def login_page():
     col1, col2, col3 = st.columns([3, 3, 3])
     with col2:
@@ -2093,7 +1720,6 @@ def login_page():
                     st.rerun()
                 else:
                     st.error("Invalid credentials!")
-
 
 @st.cache_data(ttl=600, show_spinner="Loading latest data from Google Sheets...")
 def load_data_from_gsheet():
@@ -2121,13 +1747,11 @@ def load_data_from_gsheet():
         st.error(f"Failed to load data: {e}")
         st.stop()
 
-
 def refresh_data():
     st.cache_data.clear()
     st.session_state.map_selected_station = None
     st.success("✅ Data refreshed successfully!")
     st.rerun()
-
 
 # ====================== MAIN APP ======================
 if not st.session_state.logged_in:
@@ -2173,7 +1797,6 @@ else:
         st.header("🔧 Controls")
         if st.button("🔄 Refresh Data", type="primary", use_container_width=True):
             refresh_data()
-
     # ====================== LIVE FILTERS ======================
     st.markdown("### 🔍 Live Filters")
     col_f1 = st.columns([2, 2, 2, 2])
@@ -2244,6 +1867,7 @@ else:
     if selected_months and 'MONTH' in filtered_df.columns:
         filtered_df = filtered_df[filtered_df['MONTH'].isin(selected_months)]
 
+    # Apply global search
     if search_text:
         filtered_df = apply_global_search(filtered_df, search_text)
         forecast_base_df = apply_global_search(forecast_base_df, search_text)
@@ -2261,8 +1885,9 @@ else:
 
     st.divider()
 
-    tab_overview, tab_forecast, tab_map, tab_assistant = st.tabs(
-        ["📊 Overview Dashboard", "🔮 Forecast & Risk", "🗺️ Map View", "🤖 Assistant"])
+    tab_overview, tab_forecast, tab_recurrence, tab_map, tab_assistant = st.tabs(
+        ["📊 Overview Dashboard", "🔮 Forecast (3 Months)", "🔁 Recurrence & Analysis", "🗺️ Map View", "🤖 Assistant"]
+    )
 
     # ====================== OVERVIEW TAB ======================
     with tab_overview:
@@ -2363,6 +1988,7 @@ else:
                 reverse=True
             )
 
+            # ---------- Cleaner Month Selection ----------
             st.markdown("**Select Months**")
             month_mode = st.radio(
                 "Month selection mode",
@@ -2373,19 +1999,20 @@ else:
             )
 
             if month_mode == "Last 6 Months":
-                matrix_months = available_months[:6]
+                selected_months = available_months[:6]
             elif month_mode == "Last 12 Months":
-                matrix_months = available_months[:12]
+                selected_months = available_months[:12]
             elif month_mode == "All Months":
-                matrix_months = available_months
-            else:
-                matrix_months = st.multiselect(
+                selected_months = available_months
+            else:  # Custom Select
+                selected_months = st.multiselect(
                     "Choose specific months",
                     options=available_months,
                     default=available_months[:6],
                     key="matrix_months_custom"
                 )
 
+            # ---------- Error Type with "All" option ----------
             st.markdown("**Select Error Types**")
             error_mode = st.radio(
                 "Error selection mode",
@@ -2396,23 +2023,23 @@ else:
             )
 
             if error_mode == "All Important Errors":
-                matrix_errors = [e for e in preferred_errors if e in available_errors]
-                if not matrix_errors:
-                    matrix_errors = available_errors[:6]
+                selected_errors = [e for e in preferred_errors if e in available_errors]
+                if not selected_errors:
+                    selected_errors = available_errors[:6]
             elif error_mode == "All Errors":
-                matrix_errors = available_errors
-            else:
-                matrix_errors = st.multiselect(
+                selected_errors = available_errors
+            else:  # Custom Select
+                selected_errors = st.multiselect(
                     "Choose specific error types",
                     options=available_errors,
                     default=[e for e in preferred_errors if e in available_errors] or available_errors[:5],
                     key="matrix_errors_custom"
                 )
 
-            if matrix_months and matrix_errors:
-                st.caption(f"Showing **{len(matrix_months)} months** × **{len(matrix_errors)} error types**")
+            if selected_months and selected_errors:
+                st.caption(f"Showing **{len(selected_months)} months** × **{len(selected_errors)} error types**")
 
-            if not matrix_months or not matrix_errors:
+            if not selected_months or not selected_errors:
                 st.info("Please select at least one Month and one Error Type.")
             else:
                 def clean_dept(x):
@@ -2430,14 +2057,15 @@ else:
                 matrix_df['DeptClean'] = matrix_df['DEPARTMENT'].apply(clean_dept) if 'DEPARTMENT' in matrix_df.columns else 'OTHERS'
 
                 final_parts = []
-                for err in matrix_errors:
+
+                for err in selected_errors:
                     err_data = matrix_df[
                         (matrix_df['ERROR MAIN CATEGORY'] == err) &
-                        (matrix_df['MonthLabel'].isin(matrix_months))
+                        (matrix_df['MonthLabel'].isin(selected_months))
                     ]
 
                     if err_data.empty:
-                        pivot = pd.DataFrame(index=matrix_months, columns=['S&T', 'OPTG', 'ENGG', 'TRD', 'OTHERS']).fillna(0)
+                        pivot = pd.DataFrame(index=selected_months, columns=['S&T', 'OPTG', 'ENGG', 'TRD', 'OTHERS']).fillna(0)
                     else:
                         pivot = (
                             err_data.groupby(['MonthLabel', 'DeptClean'])
@@ -2445,7 +2073,7 @@ else:
                             .unstack(fill_value=0)
                             .reindex(columns=['S&T', 'OPTG', 'ENGG', 'TRD', 'OTHERS'], fill_value=0)
                         )
-                        pivot = pivot.reindex(matrix_months, fill_value=0)
+                        pivot = pivot.reindex(selected_months, fill_value=0)
 
                     pivot = pivot.rename(columns={
                         'S&T': f'{err} - S&T',
@@ -2461,7 +2089,12 @@ else:
 
                 if final_parts:
                     wide_table = pd.concat(final_parts, axis=1)
-                    st.dataframe(wide_table, use_container_width=True, height=420)
+
+                    st.dataframe(
+                        wide_table,
+                        use_container_width=True,
+                        height=420
+                    )
 
                     csv = wide_table.to_csv(index=False).encode('utf-8')
                     st.download_button(
@@ -2470,7 +2103,6 @@ else:
                         file_name=f"DRISHTI_Monthly_Matrix_{pd.Timestamp.now().strftime('%Y%m%d_%H%M')}.csv",
                         mime="text/csv"
                     )
-
         # ====================== ANIMATED TIME SERIES ======================
         st.markdown("---")
         st.markdown('<p class="section-header">🎬 Animated Monthly Cases by Station (Highest → Lowest every month)</p>', unsafe_allow_html=True)
@@ -2674,33 +2306,20 @@ else:
                 st.error(f"PPTX generation error: {e}")
         with col_r3:
             st.markdown("**Quick Tips**")
-            st.info("• Risk Score helps prioritise inspections\n• Chronic Gear Detector flags repeating assets\n• What-If shows impact of focused action")
+            st.info("• Risk Score helps prioritise inspections\n• What-If shows impact of focused action\n• Seasonality guides preventive planning")
+
 
     # ====================== FORECAST TAB ======================
     with tab_forecast:
-        st.markdown("""
-        <div class="fc-hero">
-            <div class="fc-hero-title">🔮 Predictive Safety Forecast &amp; Risk Intelligence</div>
-            <div class="fc-hero-sub">Active-regime validated ensemble forecasting, calendar-day normalization, targeted What-If simulation &amp; chronic gear detection</div>
-        </div>
-        """, unsafe_allow_html=True)
-
-        c_ctrl1, c_ctrl2, c_ctrl3, c_ctrl4 = st.columns([1.3, 1.8, 1.7, 1.6])
-        with c_ctrl1:
-            horizon = st.slider("Forecast Horizon (Months)", min_value=1, max_value=6, value=3, key="fc_horizon")
-        with c_ctrl2:
-            model_choice = st.selectbox(
-                "Forecasting Model",
-                ["Auto (Top-2 Ensemble)", "Auto (Best Single Model)", "Department-Summed Bottom-Up", "Calendar-Adjusted Momentum", "Log-Linear Growth Trend", "Local Linear Trend", "Adaptive Level + Drift", "Holt Linear Trend", "Damped Holt Smoothing", "Holt-Winters Seasonal"],
-                key="fc_model_choice"
-            )
-        with c_ctrl3:
-            level = st.selectbox("Break-up Forecast By", ["Division total (no break-up)", "Station", "Department", "Jurisdiction", "Error Main Category"], key="fc_level")
-        with c_ctrl4:
-            trim_rollout = st.checkbox("Auto-detect active regime", value=True, key="fc_trim_rollout",
-                                       help="Automatically excludes early low-volume rollout months before full divisional coverage stabilized.")
-            dampen_spikes = st.checkbox("Dampen isolated spikes", value=False, key="fc_dampen",
-                                        help="Caps isolated historical IQR spikes while preserving recent trend levels.")
+        st.subheader("🔮 Forecast — next 1 to 3 months")
+        st.caption("Uses complete history. All other filters apply.")
+        fc1, fc2, fc3 = st.columns([2, 2, 2])
+        with fc1:
+            horizon = st.slider("Months ahead", min_value=1, max_value=3, value=3, key="fc_horizon")
+        with fc2:
+            level = st.selectbox("Break-up by", ["Division total (no break-up)", "Station", "Department", "Jurisdiction", "Error Main Category"], key="fc_level")
+        with fc3:
+            top_n = st.number_input("Top N groups", min_value=3, max_value=25, value=10, step=1, key="fc_topn")
 
         global_month_index = get_global_month_index(forecast_base_df)
         hist_raw = build_monthly_series(forecast_base_df, how="count", full_index=global_month_index)
@@ -2710,159 +2329,53 @@ else:
         if hist.empty:
             st.warning("Not enough dated records to build a forecast.")
         else:
-            res = evaluate_and_forecast(
-                hist, periods=horizon, model_choice=model_choice,
-                dampen=dampen_spikes, trim_rollout=trim_rollout,
-                dept_df=forecast_base_df, full_index=global_month_index
-            )
-            fc, fitted, method, resid = res["fc"], res["fitted"], res["method"], res["resid"]
-            mae, smape, conf = res["mae"], res["smape"], res["confidence"]
-
-            change = ((fc.mean() - hist.iloc[-1]) / hist.iloc[-1] * 100) if hist.iloc[-1] else 0.0
-            trend_arrow = "▲" if change > 0 else ("▼" if change < 0 else "●")
-            trend_color = "#c62828" if change > 5 else ("#2e7d32" if change < -5 else "#0277bd")
-            badge_cls = "fc-badge-high" if conf == "High" else ("fc-badge-med" if conf == "Medium" else "fc-badge-low")
-
+            if trimmed_partial_month:
+                st.caption(f"ℹ️ **{hist_raw.index[-1].strftime('%B %Y')}** is still in progress, so it's excluded from training.")
+            fc, method, resid = forecast_series(hist, horizon)
+            mape = backtest_mape(hist, horizon=min(3, max(1, len(hist) // 4)))
             k1, k2, k3, k4 = st.columns(4)
             with k1:
-                st.markdown(f"""
-                <div class="fc-kpi-card" style="border-left-color:#01579b;">
-                    <div class="fc-kpi-label">Last Full Month</div>
-                    <div class="fc-kpi-val">{int(hist.iloc[-1]):,}</div>
-                    <div class="fc-kpi-sub">{hist.index[-1].strftime('%B %Y')} ({len(fitted)} mo active regime)</div>
-                </div>""", unsafe_allow_html=True)
+                st.metric("Months of history", f"{len(hist)}")
             with k2:
-                st.markdown(f"""
-                <div class="fc-kpi-card" style="border-left-color:#0288d1;">
-                    <div class="fc-kpi-label">Next {horizon} Mo Predicted</div>
-                    <div class="fc-kpi-val">{int(fc.sum()):,}</div>
-                    <div class="fc-kpi-sub">Avg {fc.mean():.0f} cases / month</div>
-                </div>""", unsafe_allow_html=True)
+                st.metric("Last month Cases", f"{int(hist.iloc[-1]):,}")
             with k3:
-                st.markdown(f"""
-                <div class="fc-kpi-card" style="border-left-color:{trend_color};">
-                    <div class="fc-kpi-label">Projected Shift</div>
-                    <div class="fc-kpi-val" style="color:{trend_color};">{trend_arrow} {change:+.1f}%</div>
-                    <div class="fc-kpi-sub">Predicted avg vs last full month</div>
-                </div>""", unsafe_allow_html=True)
+                st.metric(f"Next {horizon} months (predicted)", f"{int(fc.sum()):,}")
             with k4:
-                mae_txt = f"±{mae:.0f} cases/mo" if mae is not None else "N/A"
-                acc_txt = f"Accuracy {max(0.0, 100.0 - smape):.1f}%" if smape is not None else "Short history"
-                st.markdown(f"""
-                <div class="fc-kpi-card" style="border-left-color:#00695c;">
-                    <div class="fc-kpi-label">Model Accuracy</div>
-                    <div class="fc-kpi-val" style="font-size:1.35rem;color:#00695c;">{mae_txt}</div>
-                    <div class="fc-kpi-sub">{acc_txt} &nbsp;<span class="fc-badge {badge_cls}">{conf} Confidence</span></div>
-                </div>""", unsafe_allow_html=True)
-
-            notes = []
-            if trimmed_partial_month:
-                notes.append(f"Excluded partial month: <b>{hist_raw.index[-1].strftime('%b %Y')}</b>")
-            if res["trimmed_rollout"]:
-                notes.append(f"Excluded <b>{res['trimmed_rollout']}</b> early rollout month(s)")
-            if res["dampened_count"]:
-                notes.append(f"Dampened <b>{res['dampened_count']}</b> isolated spike(s)")
-            note_html = " &nbsp;•&nbsp; ".join(notes) if notes else "Full history active"
-            st.markdown(f"""
-            <div class="fc-model-bar">
-                <div>🧠 <b>Selected Model:</b> {method}</div>
-                <div style="color:#546e7a;font-size:0.95rem;">{note_html}</div>
-            </div>""", unsafe_allow_html=True)
-
-            if not res["comparison_df"].empty or not res["backtest_detail_df"].empty:
-                with st.expander("📊 View Walk-Forward Model Accuracy & Back-Test Proof"):
-                    if not res["backtest_detail_df"].empty:
-                        st.markdown("**Recent Months: Actual vs. Model Back-Test**")
-                        st.dataframe(
-                            res["backtest_detail_df"].style.format({
-                                "Actual Cases": "{:,}",
-                                "Predicted Cases": "{:,}",
-                                "Variance": "{:+,}",
-                            }),
-                            use_container_width=True, hide_index=True
-                        )
-                    if not res["comparison_df"].empty:
-                        st.markdown("**Candidate Model Leaderboard**")
-                        st.dataframe(res["comparison_df"], use_container_width=True, hide_index=True)
+                change = ((fc.mean() - hist.iloc[-1]) / hist.iloc[-1] * 100) if hist.iloc[-1] else 0
+                st.metric("vs last month", f"{change:+.1f}%")
+            st.info(f"**Model used:** {method}" + (f"  •  **Back-test MAPE:** {mape:.1f}%" if mape is not None else ""))
 
             anchor_x = [hist.index[-1]] + list(fc.index)
             anchor_y = [float(hist.iloc[-1])] + [float(v) for v in fc.values]
             margins = [0.0] + [1.96 * resid * np.sqrt(i + 1) for i in range(len(fc))]
             upper = [y + m for y, m in zip(anchor_y, margins)]
             lower = [max(0.0, y - m) for y, m in zip(anchor_y, margins)]
-
             fig_fc = go.Figure()
-            fig_fc.add_trace(go.Scatter(
-                x=list(anchor_x) + list(anchor_x)[::-1],
-                y=upper + lower[::-1],
-                fill='toself', fillcolor='rgba(2, 136, 209, 0.16)',
-                line=dict(color='rgba(0,0,0,0)'), hoverinfo='skip', name='95% Confidence Band'
-            ))
-            if not fitted.empty:
-                fig_fc.add_trace(go.Scatter(
-                    x=fitted.index, y=fitted.values, mode='lines',
-                    name='Active Regime Model Fit', line=dict(color='#90a4ae', width=2, dash='dot')
-                ))
-            fig_fc.add_trace(go.Scatter(
-                x=hist.index, y=hist.values, mode='lines+markers',
-                name='Actual Cases', line=dict(color='#01579b', width=3), marker=dict(size=7)
-            ))
-            fig_fc.add_trace(go.Scatter(
-                x=anchor_x, y=anchor_y, mode='lines+markers+text',
-                name='Forecast', line=dict(color='#ef6c00', width=3.5, dash='dash'),
-                marker=dict(size=9, symbol='diamond'),
-                text=[""] + [f"{int(v):,}" for v in fc.values], textposition='top center'
-            ))
-            fig_fc.update_layout(
-                height=460, hovermode='x unified',
-                xaxis_title="Month", yaxis_title="Monthly Cases",
-                legend=dict(orientation='h', y=1.12, x=0),
-                paper_bgcolor='#ffffff', plot_bgcolor='#fafdff', font_color='#0d1b2a',
-                margin=dict(t=45, b=40, l=50, r=25)
-            )
+            fig_fc.add_trace(go.Scatter(x=list(anchor_x) + list(anchor_x)[::-1], y=upper + lower[::-1], fill='toself', fillcolor='rgba(2, 136, 209, 0.18)', line=dict(color='rgba(0,0,0,0)'), hoverinfo='skip', name='95% confidence'))
+            fig_fc.add_trace(go.Scatter(x=hist.index, y=hist.values, mode='lines+markers', name='Actual', line=dict(color='#0277bd', width=3), marker=dict(size=8)))
+            fig_fc.add_trace(go.Scatter(x=anchor_x, y=anchor_y, mode='lines+markers+text', name='Forecast', line=dict(color='#0288d1', width=3, dash='dash'), marker=dict(size=10), text=[""] + [f"{int(v):,}" for v in fc.values], textposition='top center'))
+            fig_fc.update_layout(height=470, hovermode='x unified', xaxis_title="Month", yaxis_title="Monthly Cases", legend=dict(orientation='h', y=1.12), paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)', font_color='#0d1b2a')
             st.plotly_chart(fig_fc, use_container_width=True)
 
-            fc_table = pd.DataFrame({
-                "Month": [d.strftime('%B %Y') for d in fc.index],
-                "Predicted Cases": [int(v) for v in fc.values],
-                "Lower (95%)": [int(max(0, v - 1.96 * resid * np.sqrt(i + 1))) for i, v in enumerate(fc.values)],
-                "Upper (95%)": [int(v + 1.96 * resid * np.sqrt(i + 1)) for i, v in enumerate(fc.values)],
-            })
-            st.markdown('<p class="section-header">Predicted Monthly Values</p>', unsafe_allow_html=True)
-            st.dataframe(fc_table.style.format({"Predicted Cases": "{:,}", "Lower (95%)": "{:,}", "Upper (95%)": "{:,}"}),
-                         use_container_width=True, hide_index=True)
+            fc_table = pd.DataFrame({"Month": [d.strftime('%B %Y') for d in fc.index], "Predicted Cases": [int(v) for v in fc.values],
+                                     "Lower estimate": [int(max(0, v - 1.96 * resid * np.sqrt(i + 1))) for i, v in enumerate(fc.values)],
+                                     "Upper estimate": [int(v + 1.96 * resid * np.sqrt(i + 1)) for i, v in enumerate(fc.values)]})
+            st.markdown('<p class="section-header">Predicted values</p>', unsafe_allow_html=True)
+            st.dataframe(fc_table.style.format({"Predicted Cases": "{:,}", "Lower estimate": "{:,}", "Upper estimate": "{:,}"}), use_container_width=True, hide_index=True)
 
             group_map = {"Station": "STATION", "Department": "DEPARTMENT", "Jurisdiction": "JURISDICTION", "Error Main Category": "ERROR MAIN CATEGORY"}
             group_table = pd.DataFrame()
             if level in group_map:
                 gcol = group_map[level]
                 st.markdown("---")
-                gc1, gc2 = st.columns([2, 2])
-                with gc1:
-                    top_n = st.number_input("Top N groups", min_value=3, max_value=25, value=10, step=1, key="fc_topn")
-                with gc2:
-                    sort_mode = st.radio("Sort by", ["Highest Predicted Total", "Biggest Rising Jump"], horizontal=True, key="fc_sort_mode")
-
-                st.markdown(f'<p class="section-header">Forecast by {level} (Top {int(top_n)})</p>', unsafe_allow_html=True)
-                with st.spinner("Evaluating group models..."):
-                    group_table = forecast_by_group(
-                        forecast_base_df, gcol, "count", horizon, int(top_n),
-                        full_index=global_month_index, dampen=dampen_spikes, trim_rollout=trim_rollout
-                    )
+                st.markdown(f'<p class="section-header">Forecast by {level} (top {int(top_n)})</p>', unsafe_allow_html=True)
+                with st.spinner("Fitting models..."):
+                    group_table = forecast_by_group(forecast_base_df, gcol, "count", horizon, int(top_n), full_index=global_month_index)
                 if group_table.empty:
                     st.info("Not enough history for group-wise forecast.")
                 else:
-                    if sort_mode == "Biggest Rising Jump":
-                        group_table = group_table.sort_values("vs Last Mo %", ascending=False).reset_index(drop=True)
-                    else:
-                        group_table = group_table.sort_values("Forecast Total", ascending=False).reset_index(drop=True)
-                    num_cols = [c for c in group_table.columns if c not in (gcol, "Model", "Trend", "vs Last Mo %")]
-                    fmt_dict = {c: "{:,}" for c in num_cols}
-                    fmt_dict["vs Last Mo %"] = "{:+.1f}%"
-                    st.dataframe(
-                        group_table.style.format(fmt_dict).background_gradient(subset=["Forecast Total"], cmap='YlOrRd'),
-                        use_container_width=True, hide_index=True
-                    )
+                    num_cols = [c for c in group_table.columns if c not in (gcol, "Model")]
+                    st.dataframe(group_table.style.format({c: "{:,}" for c in num_cols}).background_gradient(subset=["Forecast total"], cmap='YlOrRd'), use_container_width=True, hide_index=True)
 
             st.markdown("---")
             col_fb1, col_fb2, col_fb3 = st.columns([1, 3, 1])
@@ -2875,64 +2388,10 @@ else:
                     if not group_table.empty:
                         write_styled_sheet(writer, group_table, 'Group_Forecast')
                 fout.seek(0)
-                st.download_button(label="⬇️ Download Forecast Report (Excel)", data=fout.getvalue(),
+                st.download_button(label="⬇️ Download Forecast Report", data=fout.getvalue(),
                                    file_name=f"DRISHTI_Forecast_{pd.Timestamp.now().strftime('%Y%m%d_%H%M')}.xlsx",
                                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                                    type="primary", use_container_width=True)
-
-            # Targeted What-If Simulator
-            st.markdown("---")
-            st.markdown('<p class="section-header">🧪 Targeted What-If Simulator</p>', unsafe_allow_html=True)
-            w1, w2, w3 = st.columns([2, 2, 2])
-            with w1:
-                wi_mode = st.selectbox("Target Focus", ["Top N Stations", "Specific Department", "Specific Error Category"], key="wi_mode")
-            with w2:
-                if wi_mode == "Top N Stations":
-                    wi_target = st.number_input("Top N stations", 1, 10, 3, key="whatif_n")
-                elif wi_mode == "Specific Department":
-                    dept_opts = sorted(forecast_base_df['DEPARTMENT'].dropna().unique().tolist()) if 'DEPARTMENT' in forecast_base_df.columns else []
-                    wi_target = st.selectbox("Select Department", dept_opts or ["N/A"], key="wi_dept")
-                else:
-                    err_opts = sorted(forecast_base_df['ERROR MAIN CATEGORY'].dropna().unique().tolist()) if 'ERROR MAIN CATEGORY' in forecast_base_df.columns else []
-                    wi_target = st.selectbox("Select Error Category", err_opts or ["N/A"], key="wi_err")
-            with w3:
-                red_pct = st.slider("Target Reduction %", 10, 70, 30, 5, key="whatif_pct")
-
-            last_month_start = hist.index[-1]
-            last_month_data = forecast_base_df[(forecast_base_df['DATE'] >= last_month_start) & (forecast_base_df['DATE'] < last_month_start + pd.DateOffset(months=1))]
-            if not last_month_data.empty:
-                if wi_mode == "Top N Stations" and 'STATION' in last_month_data.columns:
-                    shares = (last_month_data.groupby('STATION').size() / len(last_month_data)).sort_values(ascending=False).head(int(wi_target))
-                    target_share = float(shares.sum())
-                    target_desc = f"Top {int(wi_target)} stations ({', '.join(shares.index.tolist())})"
-                elif wi_mode == "Specific Department" and 'DEPARTMENT' in last_month_data.columns:
-                    target_share = float((last_month_data['DEPARTMENT'] == wi_target).mean())
-                    target_desc = f"Department: {wi_target}"
-                elif wi_mode == "Specific Error Category" and 'ERROR MAIN CATEGORY' in last_month_data.columns:
-                    target_share = float((last_month_data['ERROR MAIN CATEGORY'] == wi_target).mean())
-                    target_desc = f"Error: {wi_target}"
-                else:
-                    target_share, target_desc = 0.0, "N/A"
-
-                fc_orig = fc
-                fc_scen = (fc_orig * (1.0 - target_share * (red_pct / 100.0))).clip(lower=0).round()
-                delta = int(fc_orig.sum() - fc_scen.sum())
-                pct_drop = (delta / fc_orig.sum() * 100) if fc_orig.sum() else 0.0
-
-                wc1, wc2, wc3 = st.columns(3)
-                wc1.metric("Baseline Forecast", f"{int(fc_orig.sum()):,}")
-                wc2.metric("Projected After Action", f"{int(fc_scen.sum()):,}", delta=f"-{delta:,} cases")
-                wc3.metric("Overall Division Drop", f"{pct_drop:.1f}%")
-
-                fig_wi = go.Figure()
-                fig_wi.add_trace(go.Scatter(x=hist.index[-12:], y=hist.values[-12:], name="Actual (Last 12 Mo)", line=dict(color="#01579b", width=3)))
-                fig_wi.add_trace(go.Scatter(x=fc_orig.index, y=fc_orig.values, name="Baseline Forecast", line=dict(color="#ef6c00", dash="dash", width=2.5)))
-                fig_wi.add_trace(go.Scatter(x=fc_scen.index, y=fc_scen.values, name="Target Scenario", line=dict(color="#2e7d32", width=3.5)))
-                fig_wi.update_layout(height=380, hovermode="x unified",
-                                     title=f"Impact of {red_pct}% reduction in {target_desc}",
-                                     paper_bgcolor='#ffffff', plot_bgcolor='#fafdff', font_color='#0d1b2a')
-                st.plotly_chart(fig_wi, use_container_width=True)
-                st.caption(f"Target share of last full month's cases: **{target_share*100:.1f}%** ({target_desc})")
 
         # Risk Score
         st.markdown("---")
@@ -2949,8 +2408,42 @@ else:
             st.dataframe(styled, use_container_width=True, hide_index=True)
             top_risk = risk_df.head(15)
             fig_risk = px.bar(top_risk, x="Risk Score", y="STATION", orientation="h", color="Risk Score", color_continuous_scale="RdYlGn_r", text="Risk Score", title="Top 15 Stations by Risk Score")
-            fig_risk.update_layout(height=480, yaxis={'categoryorder': 'total ascending'}, paper_bgcolor='#ffffff', plot_bgcolor='#fafdff')
+            fig_risk.update_layout(height=480, yaxis={'categoryorder': 'total ascending'}, paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)')
             st.plotly_chart(fig_risk, use_container_width=True)
+
+        # What-If
+        st.markdown("---")
+        st.markdown('<p class="section-header">🧪 What-If Scenario</p>', unsafe_allow_html=True)
+        col_w1, col_w2, col_w3 = st.columns([2, 2, 2])
+        with col_w1:
+            n_top = st.number_input("Reduce cases at Top N stations", 1, 10, 3, key="whatif_n")
+        with col_w2:
+            red_pct = st.slider("Reduction %", 10, 70, 30, 5, key="whatif_pct")
+        with col_w3:
+            st.write("")
+            run_whatif = st.button("Run Scenario", type="primary", key="run_whatif")
+        if run_whatif and not hist.empty:
+            last_month_start = hist.index[-1]
+            last_month_data = forecast_base_df[(forecast_base_df['DATE'] >= last_month_start) & (forecast_base_df['DATE'] < last_month_start + pd.DateOffset(months=1))]
+            if not last_month_data.empty and 'STATION' in last_month_data.columns:
+                stn_share = (last_month_data.groupby('STATION').size() / len(last_month_data)).sort_values(ascending=False).head(n_top)
+                top_df = stn_share.reset_index()
+                top_df.columns = ['STATION', 'share']
+                fc_orig, fc_scen, method = what_if_scenario(hist, top_df, red_pct, horizon)
+                if fc_orig is not None:
+                    delta = int(fc_orig.sum() - fc_scen.sum())
+                    pct_drop = (delta / fc_orig.sum() * 100) if fc_orig.sum() else 0
+                    c1, c2, c3 = st.columns(3)
+                    c1.metric("Original Forecast", f"{int(fc_orig.sum()):,}")
+                    c2.metric("After Reduction", f"{int(fc_scen.sum()):,}", delta=f"-{delta:,}")
+                    c3.metric("Overall Volume Drop", f"{pct_drop:.1f}%")
+                    fig_wi = go.Figure()
+                    fig_wi.add_trace(go.Scatter(x=hist.index, y=hist.values, name="Actual", line=dict(color="#0277bd", width=3)))
+                    fig_wi.add_trace(go.Scatter(x=fc_orig.index, y=fc_orig.values, name="Original Forecast", line=dict(color="#0288d1", dash="dash", width=2)))
+                    fig_wi.add_trace(go.Scatter(x=fc_scen.index, y=fc_scen.values, name="Scenario Forecast", line=dict(color="#1E8449", width=3)))
+                    fig_wi.update_layout(height=420, hovermode="x unified", title=f"If Top {n_top} stations reduce cases by {red_pct}%", paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)')
+                    st.plotly_chart(fig_wi, use_container_width=True)
+                    st.info(f"Top stations used: {', '.join(top_df['STATION'].tolist())} (combined share: {top_df['share'].sum()*100:.1f}%)")
 
         # Seasonality
         st.markdown("---")
@@ -2958,67 +2451,15 @@ else:
         col_s1, col_s2 = st.columns([2, 2])
         with col_s1:
             season_group = st.selectbox("Group by", ["Year", "Department", "Error Main Category"], key="season_group")
-        season_col_map = {
-            "Year": None,
-            "Department": "DEPARTMENT",
-            "Error Main Category": "ERROR MAIN CATEGORY",
-        }
-        group_col = season_col_map[season_group]
+        group_col = None if season_group == "Year" else season_group
         season_pivot = build_seasonality_data(forecast_base_df, group_col=group_col)
         if season_pivot.empty:
             st.info("Not enough data for seasonality view.")
         else:
             fig_season = px.imshow(season_pivot, labels=dict(x=season_group, y="Month", color="Cases"), color_continuous_scale="YlOrRd", aspect="auto", title=f"Cases by Month × {season_group}")
-            fig_season.update_layout(height=420, paper_bgcolor='#ffffff')
+            fig_season.update_layout(height=420, paper_bgcolor='rgba(0,0,0,0)')
             st.plotly_chart(fig_season, use_container_width=True)
             st.caption("Darker cells = higher historical case volume.")
-
-        # Chronic Gear / Asset Repeat Detector
-        st.markdown("---")
-        st.markdown('<p class="section-header">🔁 Chronic Gear / Asset Repeat Detector</p>', unsafe_allow_html=True)
-        st.caption("Scans DL Fault Messages to flag specific numbered gears (Points, Track Circuits, Signals, LC Gates) and their average failure interval.")
-        cg1, cg2 = st.columns([2, 2])
-        with cg1:
-            cg_days = st.slider("Look-back window (days)", 15, 180, 90, 15, key="cg_days")
-        with cg2:
-            cg_min = st.slider("Minimum repeats to flag", 2, 10, 3, 1, key="cg_min")
-
-        chronic_df = detect_chronic_gears(forecast_base_df, lookback_days=cg_days, min_repeats=cg_min)
-        if chronic_df.empty:
-            st.info(f"No numbered gears repeated {cg_min}+ times in the last {cg_days} days.")
-        else:
-            mc1, mc2, mc3 = st.columns(3)
-            mc1.metric("Chronic Gears Flagged", f"{len(chronic_df):,}")
-            mc2.metric("Worst Repeating Gear", f"{chronic_df.iloc[0]['STATION']} — {chronic_df.iloc[0]['Gear / Asset']}")
-            mc3.metric("Highest Repeat Count", f"{int(chronic_df.iloc[0]['Repeat Count']):,}")
-
-            st.dataframe(
-                chronic_df.style.format({"Repeat Count": "{:,}", "Avg Gap (Days)": "{:.1f}"})
-                .background_gradient(subset=["Repeat Count"], cmap="YlOrRd"),
-                use_container_width=True,
-                hide_index=True
-            )
-
-            top_cg = chronic_df.head(15).copy()
-            top_cg["Label"] = top_cg["STATION"].astype(str) + " | " + top_cg["Gear / Asset"].astype(str)
-            fig_cg = px.bar(
-                top_cg.sort_values("Repeat Count", ascending=True),
-                x="Repeat Count", y="Label", orientation="h",
-                color="Repeat Count", color_continuous_scale="Reds",
-                text="Repeat Count", title=f"Top 15 Chronic Gears (Last {cg_days} Days)"
-            )
-            fig_cg.update_traces(textposition="outside", cliponaxis=False)
-            fig_cg.update_layout(height=460, yaxis_title="", coloraxis_showscale=False,
-                                 paper_bgcolor='#ffffff', plot_bgcolor='#fafdff', font_color='#0d1b2a')
-            st.plotly_chart(fig_cg, use_container_width=True)
-
-            st.download_button(
-                label="⬇️ Download Chronic Gears List (CSV)",
-                data=chronic_df.to_csv(index=False).encode("utf-8"),
-                file_name=f"DRISHTI_Chronic_Gears_{pd.Timestamp.now().strftime('%Y%m%d_%H%M')}.csv",
-                mime="text/csv",
-                type="primary"
-            )
 
     # ====================== MAP TAB ======================
     with tab_map:
@@ -3039,68 +2480,29 @@ else:
                 map_agg = filtered_df.groupby('STATION').size().reset_index(name='Cases')
                 map_data = []
                 for _, row in map_agg.iterrows():
-                    stn_raw = row['STATION']
-                    station_name = str(stn_raw).strip().upper()
+                    station_name = str(row['STATION']).strip().upper()
                     best_match = None
                     for name, info in station_coords.items():
                         if name.upper() == station_name or name.upper() in station_name:
                             best_match = info
                             break
                     if best_match:
-                        sub = filtered_df[filtered_df['STATION'] == stn_raw]
-                        tot = max(len(sub), 1)
-                        top2_dept_str = "N/A"
-                        if 'DEPARTMENT' in sub.columns:
-                            dvc = sub['DEPARTMENT'].dropna().astype(str).str.strip()
-                            dvc = dvc[dvc != ""].value_counts()
-                            if len(dvc) >= 2:
-                                top2_dept_str = (f"{dvc.index[0]} ({int(dvc.iloc[0])}, {dvc.iloc[0]/tot*100:.0f}%), "
-                                                 f"{dvc.index[1]} ({int(dvc.iloc[1])}, {dvc.iloc[1]/tot*100:.0f}%)")
-                            elif len(dvc) == 1:
-                                top2_dept_str = f"{dvc.index[0]} ({int(dvc.iloc[0])}, 100%)"
-                        top_err_str = "N/A"
-                        if 'ERROR MAIN CATEGORY' in sub.columns:
-                            evc = sub['ERROR MAIN CATEGORY'].dropna().astype(str).str.strip()
-                            evc = evc[evc != ""].value_counts()
-                            if len(evc):
-                                top_err_str = f"{evc.index[0]} ({int(evc.iloc[0])})"
-                        map_data.append({
-                            'STATION': stn_raw,
-                            'Cases': row['Cases'],
-                            'lat': best_match['lat'],
-                            'lon': best_match['lon'],
-                            'top2_depts': top2_dept_str,
-                            'top_error': top_err_str,
-                        })
+                        map_data.append({'STATION': row['STATION'], 'Cases': row['Cases'], 'lat': best_match['lat'], 'lon': best_match['lon']})
                 map_df = pd.DataFrame(map_data)
                 if not map_df.empty:
                     with st.spinner("Rendering map..."):
                         m = folium.Map(location=[17.85, 75.80], zoom_start=7.2, tiles=None, control_scale=True)
                         carto_key = st.secrets["carto"]["api_key"]
-                        folium.TileLayer(tiles=f"https://{{s}}.basemaps.cartocdn.com/light_all/{{z}}/{{x}}/{{y}}.png?key={carto_key}", name="🗺️ Light Base", attr='© OpenStreetMap © CARTO', control=True, subdomains="abcd", max_zoom=20, show=False).add_to(m)
-                        folium.TileLayer("OpenStreetMap", name="🌍 OpenStreetMap", control=True, show=False).add_to(m)
-                        folium.TileLayer(tiles="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", attr="Esri", name="🌐 Satellite", control=True, show=True).add_to(m)
+                        folium.TileLayer(tiles=f"https://{{s}}.basemaps.cartocdn.com/light_all/{{z}}/{{x}}/{{y}}.png?key={carto_key}", name="🗺️ Light Base", attr='© OpenStreetMap © CARTO', control=True, subdomains="abcd", max_zoom=20).add_to(m)
+                        folium.TileLayer("OpenStreetMap", name="🌍 OpenStreetMap", control=True).add_to(m)
+                        folium.TileLayer(tiles="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", attr="Esri", name="🌐 Satellite", control=True).add_to(m)
                         folium.LayerControl(position="topright", collapsed=False).add_to(m)
                         Fullscreen().add_to(m)
                         for _, row in map_df.iterrows():
                             cases = int(row['Cases'])
                             color = "green" if cases < 50 else "orange" if cases <= 150 else "darkred"
                             radius = 8 + min(cases / 10, 25)
-                            popup_html = (
-                                f"<div style='min-width:220px;font-family:sans-serif;font-size:12px;'>"
-                                f"<h4 style='margin:0 0 6px 0;color:#01579b;'>{row['STATION']}</h4>"
-                                f"<b>Total Cases:</b> {cases:,}<br>"
-                                f"<b>Top 2 Depts:</b> {row['top2_depts']}<br>"
-                                f"<b>Top Error:</b> {row['top_error']}"
-                                f"</div>"
-                            )
-                            folium.CircleMarker(
-                                location=[row['lat'], row['lon']],
-                                radius=radius,
-                                popup=folium.Popup(popup_html, max_width=280),
-                                tooltip=f"{row['STATION']} ({cases:,}) | Top: {row['top_error']}",
-                                color=color, fill=True, fill_color=color, fill_opacity=0.85, weight=2
-                            ).add_to(m)
+                            folium.CircleMarker(location=[row['lat'], row['lon']], radius=radius, popup=f"<h4>{row['STATION']}</h4><b>Total Cases:</b> {cases:,}", tooltip=f"{row['STATION']} ({cases:,})", color=color, fill=True, fill_color=color, fill_opacity=0.85, weight=2).add_to(m)
                         map_key = f"folium_map_{len(filtered_df)}"
                         map_return = st_folium(m, width=950, height=680, key=map_key, returned_objects=["last_object_clicked"])
                         if map_return and map_return.get("last_object_clicked"):
@@ -3155,8 +2557,619 @@ else:
                 "pptx": lambda d, f, t: generate_executive_summary_pptx(d, f, t, st.session_state.user_name),
                 "png":  lambda d, f, t: generate_summary_image(d, f, t, st.session_state.user_name),
                 "forecast_series": forecast_series,
-                "severity_map": define_error_severity(),
             },
         )
 
     st.caption("🚄 DRISHTI | Safety Branch | Central Railway, Solapur Division")
+
+    # ====================== RECURRENCE & ANALYSIS TAB ======================
+    # ====================== RECURRENCE & ANALYSIS TAB ======================
+    # ====================== RECURRENCE & ANALYSIS TAB ======================
+    # ====================== RECURRENCE & ANALYSIS TAB ======================
+    with tab_recurrence:
+        st.subheader("🔁 Event Recurrence & Complete Case Log")
+        st.caption("Checks repeated occurrences from **DL FAULT MESSAGE** and **timedetails**, and shows **all** records (repeated, one-off, and blank/missing) so nothing is hidden.")
+
+        if filtered_df.empty:
+            st.warning("No records available under the current filters.")
+        elif 'DATE' not in filtered_df.columns:
+            st.warning("DATE column is missing from the dataset.")
+        else:
+            undated_count = int(filtered_df['DATE'].isna().sum())
+            rec_base = filtered_df.dropna(subset=['DATE']).copy()
+
+            if undated_count > 0:
+                st.warning(f"⚠️ **{undated_count:,}** record(s) in the current filter have an invalid/blank `DATE` and cannot be placed on a timeline.")
+
+            if rec_base.empty:
+                st.warning("No valid dated records found.")
+            else:
+                # ---------- 1. Resolve Occurrence Timestamp from `timedetails` + `DATE` ----------
+                time_col = None
+                for c in rec_base.columns:
+                    if c.strip().lower().replace(" ", "").replace("_", "") == "timedetails":
+                        time_col = c
+                        break
+                if time_col is None:
+                    for c in rec_base.columns:
+                        if any(k in c.upper() for k in ['TIMEDETAIL', 'TIME', 'OCCURRENCE TIME', 'FAULT TIME']):
+                            time_col = c
+                            break
+
+                def _parse_timedetails(df_in, tcol):
+                    if tcol is None:
+                        return df_in['DATE']
+                    raw_t = df_in[tcol].astype(str).str.strip()
+                    ext = raw_t.str.extract(r'(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AaPp][Mm])?)')[0]
+                    t_candidate = ext.fillna(raw_t)
+                    parsed_time = pd.to_datetime(t_candidate, errors='coerce')
+                    valid_mask = parsed_time.notna()
+                    combined = df_in['DATE'].copy()
+                    if valid_mask.any():
+                        combined_str = (
+                            df_in.loc[valid_mask, 'DATE'].dt.strftime('%Y-%m-%d') + ' ' +
+                            parsed_time.loc[valid_mask].dt.strftime('%H:%M:%S')
+                        )
+                        combined.loc[valid_mask] = pd.to_datetime(combined_str, errors='coerce').fillna(df_in.loc[valid_mask, 'DATE'])
+                    return combined
+
+                rec_base['EVENT_DATETIME'] = _parse_timedetails(rec_base, time_col)
+                has_time_data = (
+                    (rec_base['EVENT_DATETIME'].dt.hour != 0) |
+                    (rec_base['EVENT_DATETIME'].dt.minute != 0) |
+                    (rec_base['EVENT_DATETIME'].dt.second != 0)
+                ).any()
+
+                rec_base['TIME_STR'] = np.where(
+                    (rec_base['EVENT_DATETIME'].dt.hour == 0) &
+                    (rec_base['EVENT_DATETIME'].dt.minute == 0) &
+                    (rec_base['EVENT_DATETIME'].dt.second == 0),
+                    rec_base[time_col].astype(str) if time_col else "—",
+                    rec_base['EVENT_DATETIME'].dt.strftime('%H:%M:%S')
+                )
+
+                # Clean DL FAULT MESSAGE (normalize spaces & case; label blanks explicitly)
+                if 'DL FAULT MESSAGE' in rec_base.columns:
+                    raw_dl = rec_base['DL FAULT MESSAGE'].fillna("").astype(str).str.strip().str.replace(r'\s+', ' ', regex=True)
+                    rec_base['IS_BLANK_MSG'] = raw_dl.isin(["", "nan", "NaN", "None", "NONE", "-", "NA", "N/A"])
+                    rec_base['DL_MSG_CLEAN'] = np.where(rec_base['IS_BLANK_MSG'], "(BLANK DL FAULT MESSAGE)", raw_dl.str.upper())
+                else:
+                    rec_base['IS_BLANK_MSG'] = True
+                    rec_base['DL_MSG_CLEAN'] = "(NO DL FAULT MESSAGE COLUMN)"
+
+                rec_base = rec_base.sort_values('EVENT_DATETIME')
+
+                # ---------- 2. Controls & Search ----------
+                rc1, rc2, rc3, rc4 = st.columns([2.2, 1.4, 1.2, 1.4])
+                with rc1:
+                    match_mode = st.selectbox(
+                        "Check Recurrence By",
+                        [
+                            "Station + DL Fault Message",
+                            "DL Fault Message (Division-wide)",
+                            "Station + Error Main Category",
+                            "Station + Error + DL Fault Message",
+                        ],
+                        key="rec_match_mode"
+                    )
+                with rc2:
+                    period_freq = st.selectbox(
+                        "Periodic Grouping",
+                        ["Daily", "Weekly", "Monthly", "Quarterly"],
+                        index=2,
+                        key="rec_period_freq"
+                    )
+                with rc3:
+                    min_occ = st.slider(
+                        "Min Occurrences",
+                        min_value=2, max_value=20, value=2, step=1,
+                        key="rec_min_occ"
+                    )
+                with rc4:
+                    rapid_window = st.slider(
+                        "Rapid Repeat Window (Days)",
+                        min_value=1, max_value=60, value=14, step=1,
+                        key="rec_rapid_window"
+                    )
+
+                ac1, ac2, ac3 = st.columns([2, 2, 1.2])
+                with ac1:
+                    case_search = st.text_input(
+                        "🔎 Search Any Asset / Number / Text",
+                        placeholder="Type any asset, code, station, or text...",
+                        key="rec_asset_search"
+                    )
+                with ac2:
+                    msg_counts = rec_base['DL_MSG_CLEAN'].value_counts()
+                    selected_msgs = st.multiselect(
+                        "Or Select Specific DL Fault Message(s)",
+                        options=msg_counts.index.tolist(),
+                        default=[],
+                        key="rec_msg_multi"
+                    )
+                with ac3:
+                    st.write("")
+                    include_blanks_in_rec = st.checkbox(
+                        "Group blank messages",
+                        value=False,
+                        help="If unchecked, blank DL Fault Messages are shown in the Complete Log as 'Blank Message' instead of being grouped together as a repeat.",
+                        key="rec_include_blanks"
+                    )
+
+                filter_active = bool(case_search.strip() or selected_msgs)
+                if case_search.strip():
+                    q = case_search.strip().lower()
+                    rec_base = rec_base[
+                        rec_base['DL_MSG_CLEAN'].str.lower().str.contains(q, na=False, regex=False) |
+                        rec_base.get('REMARKS GIVEN BY S&T', pd.Series("", index=rec_base.index)).astype(str).str.lower().str.contains(q, na=False, regex=False) |
+                        rec_base.get('STATION', pd.Series("", index=rec_base.index)).astype(str).str.lower().str.contains(q, na=False, regex=False) |
+                        rec_base.get('ERROR MAIN CATEGORY', pd.Series("", index=rec_base.index)).astype(str).str.lower().str.contains(q, na=False, regex=False)
+                    ]
+                if selected_msgs:
+                    rec_base = rec_base[rec_base['DL_MSG_CLEAN'].isin(selected_msgs)]
+
+                if rec_base.empty:
+                    st.warning("No records match your search/selection.")
+                else:
+                    # ---------- 3. Recurrence & Gap Computation Across ALL Rows ----------
+                    mode_col_map = {
+                        "Station + DL Fault Message": ["STATION", "DL_MSG_CLEAN"],
+                        "DL Fault Message (Division-wide)": ["DL_MSG_CLEAN"],
+                        "Station + Error Main Category": ["STATION", "ERROR MAIN CATEGORY"],
+                        "Station + Error + DL Fault Message": ["STATION", "ERROR MAIN CATEGORY", "DL_MSG_CLEAN"],
+                    }
+                    group_cols = [c for c in mode_col_map[match_mode] if c in rec_base.columns]
+
+                    for c in group_cols:
+                        rec_base[c] = rec_base[c].fillna("(BLANK)").astype(str).str.strip()
+                        rec_base.loc[rec_base[c] == "", c] = "(BLANK)"
+
+                    rec_base = rec_base.sort_values(group_cols + ['EVENT_DATETIME']).copy()
+                    rec_base['OCCURRENCES'] = rec_base.groupby(group_cols)['EVENT_DATETIME'].transform('count')
+                    rec_base['PREV_DT'] = rec_base.groupby(group_cols)['EVENT_DATETIME'].shift(1)
+                    gap_hours = (rec_base['EVENT_DATETIME'] - rec_base['PREV_DT']).dt.total_seconds() / 3600.0
+                    rec_base['HOURS_SINCE_PREV'] = gap_hours
+                    rec_base['DAYS_SINCE_PREV'] = gap_hours / 24.0
+                    rec_base['IS_RAPID_REPEAT'] = rec_base['DAYS_SINCE_PREV'].notna() & (rec_base['DAYS_SINCE_PREV'] <= rapid_window)
+                    rec_base['EVENT_KEY'] = rec_base[group_cols].agg(' | '.join, axis=1)
+
+                    # Classify EVERY row transparently (nothing left behind the curtains)
+                    if include_blanks_in_rec:
+                        is_blank_excluded = pd.Series(False, index=rec_base.index)
+                    else:
+                        is_blank_excluded = rec_base['IS_BLANK_MSG'] & ('DL_MSG_CLEAN' in group_cols)
+
+                    rec_base['IS_RECURRING'] = (~is_blank_excluded) & (rec_base['OCCURRENCES'] >= min_occ)
+                    rec_base['CASE_TYPE'] = np.where(
+                        is_blank_excluded,
+                        "⚠️ Blank Message",
+                        np.where(rec_base['IS_RECURRING'], "🔁 Repeated", "1️⃣ One-Off")
+                    )
+
+                    rec_events = rec_base[rec_base['IS_RECURRING']].copy()
+
+                    if period_freq == "Quarterly":
+                        rec_base['PERIOD_DT'] = rec_base['EVENT_DATETIME'].dt.to_period('Q').dt.start_time
+                        rec_base['PERIOD_LABEL'] = rec_base['EVENT_DATETIME'].dt.to_period('Q').astype(str)
+                    elif period_freq == "Monthly":
+                        rec_base['PERIOD_DT'] = rec_base['EVENT_DATETIME'].dt.to_period('M').dt.start_time
+                        rec_base['PERIOD_LABEL'] = rec_base['EVENT_DATETIME'].dt.strftime('%b %Y')
+                    elif period_freq == "Weekly":
+                        rec_base['PERIOD_DT'] = rec_base['EVENT_DATETIME'].dt.to_period('W-MON').dt.start_time
+                        rec_base['PERIOD_LABEL'] = rec_base['PERIOD_DT'].dt.strftime('%d %b %Y')
+                    else:
+                        rec_base['PERIOD_DT'] = rec_base['EVENT_DATETIME'].dt.normalize()
+                        rec_base['PERIOD_LABEL'] = rec_base['PERIOD_DT'].dt.strftime('%d %b %Y')
+
+                    # ---------- 4. Full Accounting KPIs (100% of filtered data) ----------
+                    total_filtered = len(rec_base)
+                    total_rec_cases = int((rec_base['CASE_TYPE'] == "🔁 Repeated").sum())
+                    total_oneoff_cases = int((rec_base['CASE_TYPE'] == "1️⃣ One-Off").sum())
+                    total_blank_cases = int((rec_base['CASE_TYPE'] == "⚠️ Blank Message").sum())
+                    unique_rec_groups = rec_events['EVENT_KEY'].nunique() if not rec_events.empty else 0
+                    rapid_count = int(rec_events['IS_RAPID_REPEAT'].sum()) if not rec_events.empty else 0
+                    avg_mtbf_days = rec_events['DAYS_SINCE_PREV'].mean() if not rec_events.empty else np.nan
+
+                    k1, k2, k3, k4, k5, k6 = st.columns(6)
+                    k1.metric("Total Cases", f"{total_filtered:,}")
+                    k2.metric("🔁 Repeated Cases", f"{total_rec_cases:,}", delta=f"{(total_rec_cases/total_filtered*100):.1f}%" if total_filtered else "0%")
+                    k3.metric("1️⃣ One-Off Cases", f"{total_oneoff_cases:,}")
+                    k4.metric("⚠️ Blank Messages", f"{total_blank_cases:,}")
+                    k5.metric(f"Rapid Repeats (≤{rapid_window}d)", f"{rapid_count:,}")
+                    k6.metric("Avg Gap (MTBF)", f"{avg_mtbf_days:.1f} d" if pd.notna(avg_mtbf_days) else "N/A")
+
+                    # ---------- 5. Complete Case Log (Repeated + One-Off + Blank) ----------
+                    st.markdown("---")
+                    st.markdown('<p class="section-header">📜 Complete Case Log (All Records — Repeated, One-Off & Blank)</p>', unsafe_allow_html=True)
+
+                    log_filter = st.radio(
+                        "Show in Complete Log",
+                        ["All Records", "🔁 Repeated Only", "1️⃣ One-Off Only", "⚠️ Blank Message Only"],
+                        index=0 if filter_active else 0,
+                        horizontal=True,
+                        key="rec_log_filter"
+                    )
+
+                    log_df = rec_base.copy()
+                    if log_filter == "🔁 Repeated Only":
+                        log_df = log_df[log_df['CASE_TYPE'] == "🔁 Repeated"]
+                    elif log_filter == "1️⃣ One-Off Only":
+                        log_df = log_df[log_df['CASE_TYPE'] == "1️⃣ One-Off"]
+                    elif log_filter == "⚠️ Blank Message Only":
+                        log_df = log_df[log_df['CASE_TYPE'] == "⚠️ Blank Message"]
+
+                    log_disp = log_df.sort_values('EVENT_DATETIME', ascending=False).copy()
+                    log_disp['DATE'] = log_disp['EVENT_DATETIME'].dt.date
+                    log_disp['TIME'] = log_disp['TIME_STR']
+                    log_disp['GAP_HRS'] = log_disp['HOURS_SINCE_PREV'].round(1)
+                    log_disp['GAP_DAYS'] = log_disp['DAYS_SINCE_PREV'].round(1)
+                    pref_log = [
+                        'CASE_TYPE', 'OCCURRENCES', 'DATE', 'TIME', 'STATION', 'DEPARTMENT',
+                        'JURISDICTION', 'ERROR MAIN CATEGORY', 'DL FAULT MESSAGE',
+                        'REMARKS GIVEN BY S&T', 'GAP_HRS', 'GAP_DAYS'
+                    ]
+                    if time_col and time_col not in pref_log:
+                        pref_log.insert(4, time_col)
+                    log_cols = [c for c in pref_log if c in log_disp.columns]
+                    st.caption(f"Showing **{len(log_disp):,}** record(s).")
+                    st.dataframe(log_disp[log_cols], use_container_width=True, hide_index=True, height=340)
+
+                    # ---------- 6. Repeated Cases Summary & Drill-Down ----------
+                    st.markdown("---")
+                    if rec_events.empty:
+                        st.info(f"No repeated case groups found with ≥ {min_occ} occurrences. All {total_filtered:,} cases are visible in the Complete Case Log above.")
+                    else:
+                        agg_dict = {
+                            'Occurrences': ('EVENT_DATETIME', 'count'),
+                            'First_Seen': ('EVENT_DATETIME', 'min'),
+                            'Last_Seen': ('EVENT_DATETIME', 'max'),
+                            'Avg_Gap_Days': ('DAYS_SINCE_PREV', 'mean'),
+                            'Min_Gap_Hrs': ('HOURS_SINCE_PREV', 'min'),
+                            'Max_Gap_Days': ('DAYS_SINCE_PREV', 'max'),
+                            'Rapid_Repeats': ('IS_RAPID_REPEAT', 'sum'),
+                        }
+                        if 'ERROR MAIN CATEGORY' in rec_events.columns and 'ERROR MAIN CATEGORY' not in group_cols:
+                            agg_dict['Error_Category'] = ('ERROR MAIN CATEGORY', lambda x: x.mode().iloc[0] if not x.mode().empty else "N/A")
+                        if 'DEPARTMENT' in rec_events.columns and 'DEPARTMENT' not in group_cols:
+                            agg_dict['Department'] = ('DEPARTMENT', lambda x: x.mode().iloc[0] if not x.mode().empty else "N/A")
+                        if 'JURISDICTION' in rec_events.columns and 'JURISDICTION' not in group_cols:
+                            agg_dict['Jurisdiction'] = ('JURISDICTION', lambda x: x.mode().iloc[0] if not x.mode().empty else "N/A")
+
+                        rec_summary = (
+                            rec_events.groupby(group_cols, as_index=False)
+                            .agg(**agg_dict)
+                            .sort_values(['Occurrences', 'Rapid_Repeats'], ascending=[False, False])
+                            .reset_index(drop=True)
+                        )
+                        rec_summary['EVENT_KEY'] = rec_summary[group_cols].agg(' | '.join, axis=1)
+                        rec_summary = rec_summary.rename(columns={'DL_MSG_CLEAN': 'DL FAULT MESSAGE'})
+
+                        def _severity_status(row):
+                            if row['Min_Gap_Hrs'] <= 24 or row['Rapid_Repeats'] >= 3:
+                                return "🔴 Critical (≤24h / 3+ Rapid)"
+                            if row['Min_Gap_Hrs'] <= rapid_window * 24:
+                                return "🟠 Rapid Repeater"
+                            return "🟡 Periodic Repeater"
+
+                        rec_summary['Status'] = rec_summary.apply(_severity_status, axis=1)
+                        rec_summary['Avg_Gap_Days'] = rec_summary['Avg_Gap_Days'].round(1)
+                        rec_summary['Min_Gap_Hrs'] = rec_summary['Min_Gap_Hrs'].round(1)
+                        rec_summary['Max_Gap_Days'] = rec_summary['Max_Gap_Days'].round(1)
+                        rec_summary['First_Seen'] = rec_summary['First_Seen'].dt.strftime('%d-%b-%Y %H:%M') if has_time_data else rec_summary['First_Seen'].dt.date
+                        rec_summary['Last_Seen'] = rec_summary['Last_Seen'].dt.strftime('%d-%b-%Y %H:%M') if has_time_data else rec_summary['Last_Seen'].dt.date
+
+                        st.markdown('<p class="section-header">📋 Repeated Cases Summary (with MTBF)</p>', unsafe_allow_html=True)
+                        display_cols = [c for c in rec_summary.columns if c != 'EVENT_KEY']
+                        st.dataframe(
+                            rec_summary[display_cols].style.format({
+                                'Occurrences': '{:,}',
+                                'Avg_Gap_Days': '{:.1f}',
+                                'Min_Gap_Hrs': '{:.1f}',
+                                'Max_Gap_Days': '{:.1f}',
+                                'Rapid_Repeats': '{:,}',
+                            }).background_gradient(subset=['Occurrences'], cmap='YlOrRd'),
+                            use_container_width=True,
+                            hide_index=True
+                        )
+
+                        st.markdown('<p class="section-header">🔍 Repeated Case Drill-Down (Timeline & Instances)</p>', unsafe_allow_html=True)
+                        selected_event_key = st.selectbox(
+                            "Select a repeated case to inspect every occurrence",
+                            options=rec_summary['EVENT_KEY'].tolist(),
+                            key="rec_drilldown_select"
+                        )
+                        drill_df = rec_events[rec_events['EVENT_KEY'] == selected_event_key].sort_values('EVENT_DATETIME').copy()
+
+                        dcol1, dcol2 = st.columns([1.4, 1.6])
+                        with dcol1:
+                            fig_tl = go.Figure()
+                            fig_tl.add_trace(go.Scatter(
+                                x=drill_df['EVENT_DATETIME'],
+                                y=np.arange(1, len(drill_df) + 1),
+                                mode='lines+markers+text',
+                                text=[
+                                    f"+{h:.1f}h" if (pd.notna(h) and h < 24) else (f"+{h/24:.1f}d" if pd.notna(h) else "1st")
+                                    for h in drill_df['HOURS_SINCE_PREV']
+                                ],
+                                textposition='top center',
+                                marker=dict(size=11, color=['#c62828' if r else '#0277bd' for r in drill_df['IS_RAPID_REPEAT']]),
+                                line=dict(color='#81d4fa', width=2),
+                                hovertemplate="<b>Timestamp:</b> %{x|%d %b %Y %H:%M}<br><b>Occurrence #:</b> %{y}<extra></extra>"
+                            ))
+                            fig_tl.update_layout(
+                                title="Occurrence Timeline (Red = Rapid Repeat)",
+                                xaxis_title="Date & Time",
+                                yaxis_title="Cumulative Count",
+                                height=360,
+                                paper_bgcolor='rgba(0,0,0,0)',
+                                plot_bgcolor='rgba(0,0,0,0)',
+                                font_color='#0d1b2a'
+                            )
+                            st.plotly_chart(fig_tl, use_container_width=True)
+
+                        with dcol2:
+                            drill_show = drill_df.copy()
+                            drill_show['DATE'] = drill_show['EVENT_DATETIME'].dt.date
+                            drill_show['TIME'] = drill_show['TIME_STR']
+                            drill_show['GAP_HRS'] = drill_show['HOURS_SINCE_PREV'].round(1)
+                            drill_show['GAP_DAYS'] = drill_show['DAYS_SINCE_PREV'].round(1)
+                            pref = [
+                                'DATE', 'TIME', 'STATION', 'DEPARTMENT', 'JURISDICTION',
+                                'ERROR MAIN CATEGORY', 'DL FAULT MESSAGE', 'REMARKS GIVEN BY S&T',
+                                'GAP_HRS', 'GAP_DAYS'
+                            ]
+                            if time_col and time_col not in pref:
+                                pref.insert(2, time_col)
+                            dcols = [c for c in pref if c in drill_show.columns]
+                            st.dataframe(drill_show[dcols], use_container_width=True, hide_index=True, height=360)
+
+                        # ---------- 7. Periodic Recurrence Trend & Heatmap ----------
+                        st.markdown("---")
+                        st.markdown(f'<p class="section-header">📆 Periodic Recurrence Analysis ({period_freq})</p>', unsafe_allow_html=True)
+
+                        periodic = (
+                            rec_base.groupby(['PERIOD_DT', 'PERIOD_LABEL', 'CASE_TYPE'])
+                            .size()
+                            .unstack(fill_value=0)
+                            .reset_index()
+                            .sort_values('PERIOD_DT')
+                        )
+                        for col_ct in ["🔁 Repeated", "1️⃣ One-Off", "⚠️ Blank Message"]:
+                            if col_ct not in periodic.columns:
+                                periodic[col_ct] = 0
+                        periodic = periodic.rename(columns={
+                            "🔁 Repeated": "Repeated Cases",
+                            "1️⃣ One-Off": "One-Off Cases",
+                            "⚠️ Blank Message": "Blank Messages"
+                        })
+                        periodic['Total Cases'] = periodic['Repeated Cases'] + periodic['One-Off Cases'] + periodic['Blank Messages']
+                        periodic['Recurrence Rate (%)'] = np.where(
+                            periodic['Total Cases'] > 0,
+                            (periodic['Repeated Cases'] / periodic['Total Cases'] * 100).round(1),
+                            0.0
+                        )
+
+                        pcol1, pcol2 = st.columns([1.6, 1.4])
+                        with pcol1:
+                            fig_per = go.Figure()
+                            fig_per.add_trace(go.Bar(x=periodic['PERIOD_LABEL'], y=periodic['Repeated Cases'], name='Repeated Cases', marker_color='#d84315'))
+                            fig_per.add_trace(go.Bar(x=periodic['PERIOD_LABEL'], y=periodic['One-Off Cases'], name='One-Off Cases', marker_color='#81d4fa'))
+                            if periodic['Blank Messages'].sum() > 0:
+                                fig_per.add_trace(go.Bar(x=periodic['PERIOD_LABEL'], y=periodic['Blank Messages'], name='Blank Messages', marker_color='#b0bec5'))
+                            fig_per.add_trace(go.Scatter(x=periodic['PERIOD_LABEL'], y=periodic['Recurrence Rate (%)'], name='Recurrence Rate (%)', yaxis='y2', mode='lines+markers', line=dict(color='#01579b', width=3)))
+                            fig_per.update_layout(
+                                barmode='stack',
+                                title=f"{period_freq} Repeated vs One-Off vs Blank Cases",
+                                yaxis=dict(title="Cases"),
+                                yaxis2=dict(title="Recurrence Rate (%)", overlaying='y', side='right', range=[0, 105]),
+                                legend=dict(orientation='h', y=1.14),
+                                height=420,
+                                paper_bgcolor='rgba(0,0,0,0)',
+                                plot_bgcolor='rgba(0,0,0,0)',
+                                font_color='#0d1b2a'
+                            )
+                            st.plotly_chart(fig_per, use_container_width=True)
+
+                        with pcol2:
+                            st.markdown("**Periodic Breakdown Table**")
+                            st.dataframe(
+                                periodic[['PERIOD_LABEL', 'Total Cases', 'Repeated Cases', 'One-Off Cases', 'Blank Messages', 'Recurrence Rate (%)']]
+                                .rename(columns={'PERIOD_LABEL': 'Period'})
+                                .style.format({'Total Cases': '{:,}', 'Repeated Cases': '{:,}', 'One-Off Cases': '{:,}', 'Blank Messages': '{:,}', 'Recurrence Rate (%)': '{:.1f}%'}),
+                                use_container_width=True,
+                                hide_index=True,
+                                height=380
+                            )
+
+                        top_keys = rec_summary['EVENT_KEY'].head(12).tolist()
+                        heat_src = rec_base[rec_base['EVENT_KEY'].isin(top_keys)].copy()
+                        if not heat_src.empty:
+                            heat_piv = (
+                                heat_src.groupby(['EVENT_KEY', 'PERIOD_DT', 'PERIOD_LABEL'])
+                                .size()
+                                .reset_index(name='Cases')
+                                .sort_values('PERIOD_DT')
+                            )
+                            ordered_labels = heat_piv[['PERIOD_DT', 'PERIOD_LABEL']].drop_duplicates().sort_values('PERIOD_DT')['PERIOD_LABEL'].tolist()
+                            heat_mat = (
+                                heat_piv.pivot_table(index='EVENT_KEY', columns='PERIOD_LABEL', values='Cases', fill_value=0)
+                                .reindex(index=top_keys, columns=ordered_labels, fill_value=0)
+                            )
+                            fig_hm = px.imshow(
+                                heat_mat, color_continuous_scale='YlOrRd', aspect='auto',
+                                labels=dict(x=period_freq, y="Repeated Case", color="Cases"),
+                                title=f"Top 12 Repeated Cases × {period_freq} Heatmap"
+                            )
+                            fig_hm.update_layout(height=420, paper_bgcolor='rgba(0,0,0,0)', font_color='#0d1b2a')
+                            st.plotly_chart(fig_hm, use_container_width=True)
+
+                    # ---------- 8. Additional Analytical Tools ----------
+                    st.markdown("---")
+                    st.markdown('<p class="section-header">🧰 Additional Analytical Tools</p>', unsafe_allow_html=True)
+
+                    atab_time, atab_pareto, atab_dow, atab_anomaly, atab_cross = st.tabs([
+                        "⏰ Time-of-Day & Shift", "📊 Pareto (80/20)", "📅 Day-of-Week", "🚨 Spike Detector", "🔀 Dept × Error"
+                    ])
+
+                    with atab_time:
+                        if not has_time_data:
+                            st.info("No parseable `HH:MM` time values were found in `timedetails` for the current selection.")
+                        else:
+                            t_df = rec_base[
+                                (rec_base['EVENT_DATETIME'].dt.hour != 0) |
+                                (rec_base['EVENT_DATETIME'].dt.minute != 0) |
+                                (rec_base['EVENT_DATETIME'].dt.second != 0)
+                            ].copy()
+                            t_df['HOUR'] = t_df['EVENT_DATETIME'].dt.hour
+
+                            def _assign_shift(hr):
+                                if 6 <= hr < 14:
+                                    return "Morning (06:00–14:00)"
+                                if 14 <= hr < 22:
+                                    return "Evening (14:00–22:00)"
+                                return "Night (22:00–06:00)"
+
+                            t_df['SHIFT'] = t_df['HOUR'].apply(_assign_shift)
+                            shift_counts = t_df['SHIFT'].value_counts().reindex(
+                                ["Morning (06:00–14:00)", "Evening (14:00–22:00)", "Night (22:00–06:00)"],
+                                fill_value=0
+                            )
+                            sc1, sc2, sc3 = st.columns(3)
+                            sc1.metric("🌅 Morning (06–14)", f"{int(shift_counts.iloc[0]):,}")
+                            sc2.metric("🌆 Evening (14–22)", f"{int(shift_counts.iloc[1]):,}")
+                            sc3.metric("🌙 Night (22–06)", f"{int(shift_counts.iloc[2]):,}")
+
+                            tc1, tc2 = st.columns(2)
+                            with tc1:
+                                hr_counts = t_df.groupby('HOUR').size().reindex(range(24), fill_value=0).reset_index(name='Cases')
+                                hr_counts['Hour'] = hr_counts['HOUR'].apply(lambda h: f"{h:02d}:00")
+                                fig_hr = px.bar(hr_counts, x='Hour', y='Cases', text='Cases', color='Cases', color_continuous_scale='YlOrRd', title="Occurrences by Hour of Day (24h)")
+                                fig_hr.update_layout(height=380, xaxis_tickangle=-45, coloraxis_showscale=False, paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor='rgba(0,0,0,0)', font_color='#0d1b2a')
+                                st.plotly_chart(fig_hr, use_container_width=True)
+
+                            with tc2:
+                                dow_order = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+                                t_df['DOW'] = pd.Categorical(t_df['EVENT_DATETIME'].dt.day_name(), categories=dow_order, ordered=True)
+                                hr_dow = t_df.groupby(['DOW', 'HOUR'], observed=False).size().unstack(fill_value=0).reindex(columns=range(24), fill_value=0)
+                                hr_dow.columns = [f"{h:02d}:00" for h in hr_dow.columns]
+                                fig_hdow = px.imshow(hr_dow, color_continuous_scale='YlOrRd', aspect='auto', labels=dict(x="Hour", y="Day of Week", color="Cases"), title="Day of Week × Hour Heatmap")
+                                fig_hdow.update_layout(height=380, paper_bgcolor='rgba(0,0,0,0)', font_color='#0d1b2a')
+                                st.plotly_chart(fig_hdow, use_container_width=True)
+
+                    with atab_pareto:
+                        pareto_options = [c for c in ['DL_MSG_CLEAN', 'STATION', 'ERROR MAIN CATEGORY', 'JURISDICTION', 'DEPARTMENT'] if c in rec_base.columns]
+                        p_col = st.selectbox("Analyze Pareto (80/20) by", pareto_options, key="rec_pareto_col")
+                        pareto_df = rec_base[p_col].fillna("(BLANK)").astype(str).str.strip().value_counts().reset_index()
+                        pareto_df.columns = [p_col, 'Cases']
+                        if pareto_df.empty:
+                            st.info("No data available for Pareto analysis.")
+                        else:
+                            pareto_df['Share (%)'] = (pareto_df['Cases'] / pareto_df['Cases'].sum() * 100).round(1)
+                            pareto_df['Cumulative (%)'] = pareto_df['Share (%)'].cumsum().round(1)
+
+                            n_80 = max(1, min(len(pareto_df), int((pareto_df['Cumulative (%)'] < 80.0).sum()) + 1))
+                            pct_items_80 = (n_80 / len(pareto_df) * 100) if len(pareto_df) else 0
+                            st.info(f"📌 **80/20 Insight:** Top **{n_80}** of **{len(pareto_df)}** ({pct_items_80:.1f}%) `{p_col}` entries account for ~80% of all cases.")
+
+                            p_plot = pareto_df.head(20)
+                            fig_par = go.Figure()
+                            fig_par.add_trace(go.Bar(x=p_plot[p_col], y=p_plot['Cases'], name='Cases', marker_color='#0288d1'))
+                            fig_par.add_trace(go.Scatter(x=p_plot[p_col], y=p_plot['Cumulative (%)'], name='Cumulative %', yaxis='y2', mode='lines+markers', line=dict(color='#d84315', width=3)))
+                            fig_par.add_hline(y=80, line_dash="dot", line_color="#1e8449", yref="y2", annotation_text="80% Threshold")
+                            fig_par.update_layout(
+                                title=f"Pareto Chart — Top 20 by {p_col}",
+                                xaxis_tickangle=-40,
+                                yaxis=dict(title="Cases"),
+                                yaxis2=dict(title="Cumulative %", overlaying='y', side='right', range=[0, 105]),
+                                legend=dict(orientation='h', y=1.12),
+                                height=440,
+                                paper_bgcolor='rgba(0,0,0,0)',
+                                plot_bgcolor='rgba(0,0,0,0)',
+                                font_color='#0d1b2a'
+                            )
+                            st.plotly_chart(fig_par, use_container_width=True)
+                            st.dataframe(pareto_df, use_container_width=True, hide_index=True, height=300)
+
+                    with atab_dow:
+                        dow_order = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+                        dow_df = rec_base.copy()
+                        dow_df['DayOfWeek'] = pd.Categorical(dow_df['EVENT_DATETIME'].dt.day_name(), categories=dow_order, ordered=True)
+                        dow_split = st.selectbox("Break down Day-of-Week by", [c for c in ['DEPARTMENT', 'ERROR MAIN CATEGORY'] if c in dow_df.columns] or ['None'], key="rec_dow_split")
+                        if dow_split != 'None':
+                            top_cats = dow_df[dow_split].value_counts().head(6).index.tolist()
+                            dow_sub = dow_df[dow_df[dow_split].isin(top_cats)]
+                            dow_piv = dow_sub.groupby(['DayOfWeek', dow_split], observed=False).size().unstack(fill_value=0)
+                            fig_dow = px.imshow(dow_piv.T, color_continuous_scale='Blues', aspect='auto', title=f"Cases by Day of Week × {dow_split} (Top 6)")
+                        else:
+                            dow_cnt = dow_df.groupby('DayOfWeek', observed=False).size().reset_index(name='Cases')
+                            fig_dow = px.bar(dow_cnt, x='DayOfWeek', y='Cases', text='Cases', color='Cases', color_continuous_scale='Blues', title="Cases by Day of Week")
+                        fig_dow.update_layout(height=400, paper_bgcolor='rgba(0,0,0,0)', font_color='#0d1b2a')
+                        st.plotly_chart(fig_dow, use_container_width=True)
+
+                    with atab_anomaly:
+                        z_thresh = st.slider("Z-Score Spike Threshold", 1.5, 3.5, 2.0, 0.25, key="rec_z_thresh")
+                        anom_group = st.selectbox("Detect Spikes Across", [c for c in ['STATION', 'ERROR MAIN CATEGORY', 'DEPARTMENT', 'DL_MSG_CLEAN'] if c in rec_base.columns], key="rec_anom_grp")
+                        monthly_anom = (
+                            rec_base.assign(Month=rec_base['EVENT_DATETIME'].dt.to_period('M').astype(str))
+                            .groupby([anom_group, 'Month'])
+                            .size()
+                            .reset_index(name='Cases')
+                        )
+                        stats = monthly_anom.groupby(anom_group)['Cases'].agg(['mean', 'std', 'count']).reset_index()
+                        monthly_anom = monthly_anom.merge(stats, on=anom_group, how='left')
+                        monthly_anom['Z_Score'] = np.where(
+                            (monthly_anom['std'] > 0) & (monthly_anom['count'] >= 3),
+                            (monthly_anom['Cases'] - monthly_anom['mean']) / monthly_anom['std'],
+                            0.0
+                        ).round(2)
+                        spikes = monthly_anom[monthly_anom['Z_Score'] >= z_thresh].sort_values('Z_Score', ascending=False)
+                        if spikes.empty:
+                            st.success(f"No abnormal spikes detected above Z-score {z_thresh:.2f} (requires ≥3 months of history per group).")
+                        else:
+                            st.warning(f"Detected **{len(spikes)}** unusual monthly spike(s) with Z-score ≥ {z_thresh:.2f}:")
+                            spikes_disp = spikes[[anom_group, 'Month', 'Cases', 'mean', 'Z_Score']].rename(columns={'mean': 'Historical Avg'})
+                            spikes_disp['Historical Avg'] = spikes_disp['Historical Avg'].round(1)
+                            st.dataframe(spikes_disp, use_container_width=True, hide_index=True)
+
+                    with atab_cross:
+                        if 'DEPARTMENT' in rec_base.columns and 'ERROR MAIN CATEGORY' in rec_base.columns:
+                            top_e = rec_base['ERROR MAIN CATEGORY'].value_counts().head(10).index.tolist()
+                            cross_df = rec_base[rec_base['ERROR MAIN CATEGORY'].isin(top_e)]
+                            cross_piv = pd.crosstab(cross_df['ERROR MAIN CATEGORY'], cross_df['DEPARTMENT'], margins=True, margins_name='Total')
+                            st.dataframe(cross_piv, use_container_width=True)
+                        else:
+                            st.info("DEPARTMENT or ERROR MAIN CATEGORY column not available.")
+
+                    # ---------- 9. Excel Export (100% of Cases + Summaries) ----------
+                    st.markdown("---")
+                    col_re1, col_re2, col_re3 = st.columns([1, 3, 1])
+                    with col_re2:
+                        rec_out = BytesIO()
+                        with pd.ExcelWriter(rec_out, engine='xlsxwriter') as writer:
+                            exp_all = rec_base.copy()
+                            exp_all['DATE'] = exp_all['EVENT_DATETIME'].dt.date
+                            exp_all['TIME'] = exp_all['TIME_STR']
+                            exp_all['HOURS_SINCE_PREV'] = exp_all['HOURS_SINCE_PREV'].round(1)
+                            exp_all['DAYS_SINCE_PREV'] = exp_all['DAYS_SINCE_PREV'].round(1)
+                            write_styled_sheet(
+                                writer,
+                                exp_all.drop(columns=['EVENT_KEY', 'PREV_DT', 'EVENT_DATETIME', 'DL_MSG_CLEAN', 'IS_BLANK_MSG', 'IS_RECURRING', 'PERIOD_DT'], errors='ignore'),
+                                'All_Cases_Log'
+                            )
+                            if not rec_events.empty:
+                                write_styled_sheet(writer, rec_summary[[c for c in rec_summary.columns if c != 'EVENT_KEY']], 'Repeated_Cases_Summary')
+                                write_styled_sheet(
+                                    writer,
+                                    periodic[['PERIOD_LABEL', 'Total Cases', 'Repeated Cases', 'One-Off Cases', 'Blank Messages', 'Recurrence Rate (%)']].rename(columns={'PERIOD_LABEL': 'Period'}),
+                                    'Periodic_Analysis'
+                                )
+                        rec_out.seek(0)
+                        st.download_button(
+                            label="⬇️ Download Complete Recurrence & Log Report (Excel)",
+                            data=rec_out.getvalue(),
+                            file_name=f"DRISHTI_Recurrence_Analysis_{pd.Timestamp.now().strftime('%Y%m%d_%H%M')}.xlsx",
+                            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                            type="primary",
+                            use_container_width=True,
+                            key="rec_excel_dl"
+                        )
