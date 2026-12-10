@@ -1060,21 +1060,22 @@ def write_styled_sheet(writer, df, sheet_name, header_color="#0277bd"):
 
 
 def detect_active_regime(series):
-    """Detect structural step-change in reporting volume so old low-coverage rollout months don't depress forecasts."""
+    """Detect structural step-change in reporting volume so old low-coverage rollout months don't depress forecasts or accuracy."""
     s = series.dropna().astype(float)
     n = len(s)
-    if n < 7:
+    if n < 6:
         return s, 0
     best_split = 0
-    best_gap = 0.0
-    # Require at least 6 months in the active regime
-    for split in range(1, n - 5):
-        pre = float(s.iloc[:split].mean())
-        post = float(s.iloc[split:].mean())
-        if post > 0 and pre < 0.65 * post:
-            gap = post - pre
-            if gap > best_gap:
-                best_gap = gap
+    best_score = 0.0
+    # Require at least 4 months in the active regime
+    for split in range(1, n - 3):
+        pre = float(s.iloc[:split].median())
+        post = float(s.iloc[split:].median())
+        if post > 0 and pre < 0.72 * post:
+            # Favour larger relative jump with sufficient recent window
+            rel_jump = (post - pre) / post
+            if rel_jump > best_score:
+                best_score = rel_jump
                 best_split = split
     if best_split > 0:
         return s.iloc[best_split:], best_split
@@ -1104,12 +1105,11 @@ def _fit_candidate_model(series, periods, model_name):
     n = len(s)
     future_idx = pd.date_range(s.index[-1] + pd.DateOffset(months=1), periods=periods, freq='MS')
 
-    if n < 3:
+    if n < 2:
         val = float(s.iloc[-1]) if n else 0.0
         fc = pd.Series(np.repeat(val, periods), index=future_idx)
         fitted = pd.Series(np.repeat(val, n), index=s.index)
-        resid = float(s.std(ddof=0)) if n > 1 else 0.0
-        return fc.clip(lower=0).round(), fitted, resid
+        return fc.clip(lower=0).round(), fitted, 0.0
 
     if model_name == "Calendar-Adjusted Momentum":
         days_hist = s.index.days_in_month.astype(float)
@@ -1118,7 +1118,6 @@ def _fit_candidate_model(series, periods, model_name):
         weights = np.array([2 ** j for j in range(k)], dtype=float)
         weights /= weights.sum()
         base_rate = float(np.dot(daily[-k:], weights))
-        # Damped daily-rate drift over last 3 months
         if n >= 3:
             drift = (daily[-1] - daily[-3]) / 2.0
         else:
@@ -1139,7 +1138,21 @@ def _fit_candidate_model(series, periods, model_name):
         resid = float(np.std(s.values - fitted.values, ddof=0))
         return pd.Series(np.clip(np.round(preds), 0, None), index=future_idx), fitted, resid
 
-    if model_name == "Local Linear Trend (Last 6 Mo)":
+    if model_name == "Log-Linear Growth Trend":
+        y_log = np.log1p(np.clip(s.values, 0, None))
+        x = np.arange(n, dtype=float)
+        sl, ic = np.polyfit(x, y_log, 1)
+        # Dampen slope slightly so multi-month exponential growth stays realistic
+        fitted = pd.Series(np.clip(np.expm1(sl * x + ic), 0, None), index=s.index)
+        preds = []
+        last_log = sl * (n - 1) + ic
+        for h in range(1, periods + 1):
+            last_log += sl * (0.85 ** (h - 1))
+            preds.append(np.expm1(last_log))
+        resid = float(np.std(s.values - fitted.values, ddof=0))
+        return pd.Series(np.clip(np.round(preds), 0, None), index=future_idx), fitted, resid
+
+    if model_name == "Local Linear Trend":
         tail = s.iloc[-min(6, n):]
         xt = np.arange(len(tail), dtype=float)
         sl, ic = np.polyfit(xt, tail.values, 1)
@@ -1195,19 +1208,20 @@ def _fit_candidate_model(series, periods, model_name):
     return _fit_candidate_model(s, periods, "Calendar-Adjusted Momentum")
 
 
-def evaluate_and_forecast(series, periods=3, model_choice="Auto (Top-2 Ensemble)", dampen=False, trim_rollout=True):
-    """Walk-forward validation on the active operating regime, picking the top-2 ensemble or best model."""
+def evaluate_and_forecast(series, periods=3, model_choice="Auto (Top-2 Ensemble)", dampen=False, trim_rollout=True, dept_df=None, full_index=None):
+    """Walk-forward validation on the active operating regime, including bottom-up department aggregation."""
     s_raw = series.dropna().astype(float)
     if s_raw.empty:
         return {"fc": pd.Series(dtype=float), "fitted": pd.Series(dtype=float), "method": "No data",
-                "resid": 0.0, "mae": None, "wape": None, "confidence": "Low",
-                "comparison_df": pd.DataFrame(), "dampened_count": 0, "trimmed_rollout": 0}
+                "resid": 0.0, "mae": None, "smape": None, "confidence": "Low",
+                "comparison_df": pd.DataFrame(), "backtest_detail_df": pd.DataFrame(),
+                "dampened_count": 0, "trimmed_rollout": 0}
 
     s, trimmed_rollout = detect_active_regime(s_raw) if trim_rollout else (s_raw, 0)
     s, dampened_count = dampen_outliers(s) if dampen else (s, 0)
     n = len(s)
 
-    candidates = ["Calendar-Adjusted Momentum", "Local Linear Trend (Last 6 Mo)", "Adaptive Level + Drift"]
+    candidates = ["Calendar-Adjusted Momentum", "Log-Linear Growth Trend", "Local Linear Trend", "Adaptive Level + Drift"]
     if STATSMODELS_AVAILABLE and n >= 5:
         candidates += ["Holt Linear Trend", "Damped Holt Smoothing"]
     if STATSMODELS_AVAILABLE and n >= 24:
@@ -1216,15 +1230,17 @@ def evaluate_and_forecast(series, periods=3, model_choice="Auto (Top-2 Ensemble)
     comp_rows = []
     step_preds = {name: [] for name in candidates}
     actuals = []
+    eval_dates = []
 
-    if n >= 5:
-        eval_steps = min(3, n - 3)
+    if n >= 4:
+        eval_steps = min(3, n - 2)
         weights_eval = np.array([1.0, 1.5, 2.5][-eval_steps:], dtype=float)
         weights_eval /= weights_eval.sum()
 
         for step in range(eval_steps, 0, -1):
             train = s.iloc[:-step]
             actuals.append(float(s.iloc[-step]))
+            eval_dates.append(s.index[-step])
             for name in candidates:
                 try:
                     pred_s, _, _ = _fit_candidate_model(train, 1, name)
@@ -1237,16 +1253,32 @@ def evaluate_and_forecast(series, periods=3, model_choice="Auto (Top-2 Ensemble)
             y_pred = np.array(step_preds[name])
             abs_err = np.abs(y_true - y_pred)
             mae = float(np.sum(abs_err * weights_eval))
-            wape = float(np.sum(abs_err * weights_eval) / max(np.sum(y_true * weights_eval), 1.0) * 100.0)
-            acc = max(0.0, 100.0 - wape)
+            smape_vec = 200.0 * abs_err / (np.abs(y_true) + np.abs(y_pred) + 1e-9)
+            smape = float(np.sum(smape_vec * weights_eval))
+            acc = max(0.0, 100.0 - smape)
             comp_rows.append({
                 "Model": name,
-                "Weighted MAE (Cases/Mo)": round(mae, 1),
-                "WAPE Error (%)": round(wape, 1),
+                "MAE (Cases/Mo)": round(mae, 1),
+                "sMAPE (%)": round(smape, 1),
                 "Accuracy (%)": round(acc, 1),
             })
 
-    comp_df = pd.DataFrame(comp_rows).sort_values(["WAPE Error (%)", "Weighted MAE (Cases/Mo)"]).reset_index(drop=True) if comp_rows else pd.DataFrame()
+    # Optional Department-Summed Bottom-Up Forecast
+    dept_fc = dept_fitted = None
+    if dept_df is not None and not dept_df.empty and 'DEPARTMENT' in dept_df.columns and dept_df['DEPARTMENT'].nunique() >= 2:
+        future_idx = pd.date_range(s.index[-1] + pd.DateOffset(months=1), periods=periods, freq='MS')
+        fc_sum = pd.Series(0.0, index=future_idx)
+        fit_sum = pd.Series(0.0, index=s.index)
+        for dept_val, grp in dept_df.groupby('DEPARTMENT'):
+            ds = build_monthly_series(grp, full_index=full_index)
+            ds = trim_incomplete_current_month(ds)
+            ds = ds.reindex(s.index, fill_value=0.0)
+            dfc, dfit, _ = _fit_candidate_model(ds, periods, "Calendar-Adjusted Momentum")
+            fc_sum = fc_sum.add(dfc, fill_value=0.0)
+            fit_sum = fit_sum.add(dfit, fill_value=0.0)
+        dept_fc, dept_fitted = fc_sum.round(), fit_sum
+
+    comp_df = pd.DataFrame(comp_rows).sort_values(["sMAPE (%)", "MAE (Cases/Mo)"]).reset_index(drop=True) if comp_rows else pd.DataFrame()
 
     if len(comp_df) >= 2 and actuals:
         m1, m2 = str(comp_df.iloc[0]["Model"]), str(comp_df.iloc[1]["Model"])
@@ -1254,43 +1286,63 @@ def evaluate_and_forecast(series, periods=3, model_choice="Auto (Top-2 Ensemble)
         y_ens = 0.60 * np.array(step_preds[m1]) + 0.40 * np.array(step_preds[m2])
         abs_err = np.abs(y_true - y_ens)
         ens_mae = float(np.sum(abs_err * weights_eval))
-        ens_wape = float(np.sum(abs_err * weights_eval) / max(np.sum(y_true * weights_eval), 1.0) * 100.0)
+        ens_smape = float(np.sum((200.0 * abs_err / (np.abs(y_true) + np.abs(y_ens) + 1e-9)) * weights_eval))
         ens_row = pd.DataFrame([{
             "Model": f"Top-2 Ensemble ({m1} + {m2})",
-            "Weighted MAE (Cases/Mo)": round(ens_mae, 1),
-            "WAPE Error (%)": round(ens_wape, 1),
-            "Accuracy (%)": round(max(0.0, 100.0 - ens_wape), 1),
+            "MAE (Cases/Mo)": round(ens_mae, 1),
+            "sMAPE (%)": round(ens_smape, 1),
+            "Accuracy (%)": round(max(0.0, 100.0 - ens_smape), 1),
         }])
-        comp_df = pd.concat([ens_row, comp_df], ignore_index=True).sort_values(["WAPE Error (%)", "Weighted MAE (Cases/Mo)"]).reset_index(drop=True)
+        comp_df = pd.concat([ens_row, comp_df], ignore_index=True).sort_values(["sMAPE (%)", "MAE (Cases/Mo)"]).reset_index(drop=True)
 
-    if model_choice == "Auto (Top-2 Ensemble)" and len(comp_rows) >= 2:
-        indiv_sorted = sorted(comp_rows, key=lambda r: (r["WAPE Error (%)"], r["Weighted MAE (Cases/Mo)"]))
+    chosen_preds_hist = None
+    if model_choice == "Department-Summed Bottom-Up" and dept_fc is not None:
+        chosen = "Department-Summed Bottom-Up"
+        fc, fitted = dept_fc, dept_fitted
+        resid = float(np.std(s.values - fitted.values, ddof=0))
+    elif model_choice == "Auto (Top-2 Ensemble)" and len(comp_rows) >= 2:
+        indiv_sorted = sorted(comp_rows, key=lambda r: (r["sMAPE (%)"], r["MAE (Cases/Mo)"]))
         m1, m2 = indiv_sorted[0]["Model"], indiv_sorted[1]["Model"]
         fc1, fit1, _ = _fit_candidate_model(s, periods, m1)
         fc2, fit2, _ = _fit_candidate_model(s, periods, m2)
         fc = (0.60 * fc1 + 0.40 * fc2).round()
         fitted = 0.60 * fit1 + 0.40 * fit2
-        resid = float(np.std(s.values[-min(6, n):] - fitted.values[-min(6, n):], ddof=0))
+        resid = float(np.std(s.values - fitted.values, ddof=0))
         chosen = f"Top-2 Ensemble ({m1} + {m2})"
-    elif model_choice not in ("Auto (Top-2 Ensemble)", "Auto (Best Single Model)") and model_choice in candidates:
+        if actuals:
+            chosen_preds_hist = (0.60 * np.array(step_preds[m1]) + 0.40 * np.array(step_preds[m2])).round()
+    elif model_choice not in ("Auto (Top-2 Ensemble)", "Auto (Best Single Model)", "Department-Summed Bottom-Up") and model_choice in candidates:
         chosen = model_choice
         fc, fitted, resid = _fit_candidate_model(s, periods, chosen)
+        if actuals and chosen in step_preds:
+            chosen_preds_hist = np.array(step_preds[chosen]).round()
     elif not comp_df.empty:
-        indiv_sorted = sorted(comp_rows, key=lambda r: (r["WAPE Error (%)"], r["Weighted MAE (Cases/Mo)"]))
+        indiv_sorted = sorted(comp_rows, key=lambda r: (r["sMAPE (%)"], r["MAE (Cases/Mo)"]))
         chosen = indiv_sorted[0]["Model"]
         fc, fitted, resid = _fit_candidate_model(s, periods, chosen)
+        if actuals and chosen in step_preds:
+            chosen_preds_hist = np.array(step_preds[chosen]).round()
     else:
         chosen = "Calendar-Adjusted Momentum"
         fc, fitted, resid = _fit_candidate_model(s, periods, chosen)
 
-    mae = wape = None
+    mae = smape = None
     if not comp_df.empty and chosen in comp_df["Model"].values:
         row = comp_df[comp_df["Model"] == chosen].iloc[0]
-        mae, wape = float(row["Weighted MAE (Cases/Mo)"]), float(row["WAPE Error (%)"])
+        mae, smape = float(row["MAE (Cases/Mo)"]), float(row["sMAPE (%)"])
 
-    if n >= 6 and wape is not None and wape <= 15:
+    backtest_detail_df = pd.DataFrame()
+    if actuals and chosen_preds_hist is not None:
+        backtest_detail_df = pd.DataFrame({
+            "Back-Test Month": [dt.strftime("%B %Y") for dt in eval_dates],
+            "Actual Cases": [int(v) for v in actuals],
+            "Predicted Cases": [int(v) for v in chosen_preds_hist],
+            "Variance": [int(p - a) for a, p in zip(actuals, chosen_preds_hist)],
+        })
+
+    if n >= 5 and smape is not None and smape <= 15:
         confidence = "High"
-    elif n >= 4 and (wape is None or wape <= 28):
+    elif n >= 4 and (smape is None or smape <= 28):
         confidence = "Medium"
     else:
         confidence = "Low"
@@ -1301,9 +1353,10 @@ def evaluate_and_forecast(series, periods=3, model_choice="Auto (Top-2 Ensemble)
         "method": chosen,
         "resid": resid,
         "mae": mae,
-        "wape": wape,
+        "smape": smape,
         "confidence": confidence,
         "comparison_df": comp_df,
+        "backtest_detail_df": backtest_detail_df,
         "dampened_count": dampened_count,
         "trimmed_rollout": trimmed_rollout,
     }
@@ -1375,7 +1428,6 @@ def detect_chronic_gears(df, lookback_days=90, min_repeats=3):
     if d.empty:
         return pd.DataFrame()
 
-    # Require at least one digit so generic words like "SIGNAL" or "POINT" are excluded
     gear_rx = re.compile(
         r"\b((?:PT|PNT|POINT|TC|T/C|TRK|TRACK\s*CKT|SIG|SIGNAL|LC|GATE|AC|AXLE|RT|ROUTE|BLK|BLOCK|RLY|RELAY)"
         r"[\s\-/#]*(?:[A-Z]{1,2}[\s\-/]*)?\d+[A-Z0-9/\-]*)\b",
@@ -2639,7 +2691,7 @@ else:
         with c_ctrl2:
             model_choice = st.selectbox(
                 "Forecasting Model",
-                ["Auto (Top-2 Ensemble)", "Auto (Best Single Model)", "Calendar-Adjusted Momentum", "Local Linear Trend (Last 6 Mo)", "Adaptive Level + Drift", "Holt Linear Trend", "Damped Holt Smoothing", "Holt-Winters Seasonal"],
+                ["Auto (Top-2 Ensemble)", "Auto (Best Single Model)", "Department-Summed Bottom-Up", "Calendar-Adjusted Momentum", "Log-Linear Growth Trend", "Local Linear Trend", "Adaptive Level + Drift", "Holt Linear Trend", "Damped Holt Smoothing", "Holt-Winters Seasonal"],
                 key="fc_model_choice"
             )
         with c_ctrl3:
@@ -2660,10 +2712,11 @@ else:
         else:
             res = evaluate_and_forecast(
                 hist, periods=horizon, model_choice=model_choice,
-                dampen=dampen_spikes, trim_rollout=trim_rollout
+                dampen=dampen_spikes, trim_rollout=trim_rollout,
+                dept_df=forecast_base_df, full_index=global_month_index
             )
             fc, fitted, method, resid = res["fc"], res["fitted"], res["method"], res["resid"]
-            mae, wape, conf = res["mae"], res["wape"], res["confidence"]
+            mae, smape, conf = res["mae"], res["smape"], res["confidence"]
 
             change = ((fc.mean() - hist.iloc[-1]) / hist.iloc[-1] * 100) if hist.iloc[-1] else 0.0
             trend_arrow = "▲" if change > 0 else ("▼" if change < 0 else "●")
@@ -2694,7 +2747,7 @@ else:
                 </div>""", unsafe_allow_html=True)
             with k4:
                 mae_txt = f"±{mae:.0f} cases/mo" if mae is not None else "N/A"
-                acc_txt = f"Accuracy {max(0.0, 100.0 - wape):.1f}%" if wape is not None else "Short history"
+                acc_txt = f"Accuracy {max(0.0, 100.0 - smape):.1f}%" if smape is not None else "Short history"
                 st.markdown(f"""
                 <div class="fc-kpi-card" style="border-left-color:#00695c;">
                     <div class="fc-kpi-label">Model Accuracy</div>
@@ -2716,9 +2769,21 @@ else:
                 <div style="color:#546e7a;font-size:0.95rem;">{note_html}</div>
             </div>""", unsafe_allow_html=True)
 
-            if not res["comparison_df"].empty:
-                with st.expander("📊 View Walk-Forward Model Accuracy Comparison"):
-                    st.dataframe(res["comparison_df"], use_container_width=True, hide_index=True)
+            if not res["comparison_df"].empty or not res["backtest_detail_df"].empty:
+                with st.expander("📊 View Walk-Forward Model Accuracy & Back-Test Proof"):
+                    if not res["backtest_detail_df"].empty:
+                        st.markdown("**Recent Months: Actual vs. Model Back-Test**")
+                        st.dataframe(
+                            res["backtest_detail_df"].style.format({
+                                "Actual Cases": "{:,}",
+                                "Predicted Cases": "{:,}",
+                                "Variance": "{:+,}",
+                            }),
+                            use_container_width=True, hide_index=True
+                        )
+                    if not res["comparison_df"].empty:
+                        st.markdown("**Candidate Model Leaderboard**")
+                        st.dataframe(res["comparison_df"], use_container_width=True, hide_index=True)
 
             anchor_x = [hist.index[-1]] + list(fc.index)
             anchor_y = [float(hist.iloc[-1])] + [float(v) for v in fc.values]
